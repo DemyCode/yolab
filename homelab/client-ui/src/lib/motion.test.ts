@@ -30,6 +30,10 @@ describe("mergeRows", () => {
     );
   });
 
+  it("keeps a single leaving row for a key that was listed twice", () => {
+    expect(mergeRows(rows(["a", "a"]), [], key)).toEqual(rows(["a"], ["a"]));
+  });
+
   it("starts with every item present and none leaving", () => {
     expect(mergeRows([], ["a", "b"], key)).toEqual(rows(["a", "b"]));
   });

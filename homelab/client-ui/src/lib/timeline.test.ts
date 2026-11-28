@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   AGE_MARKS,
+  FRAMES,
   NEAREST_HOURS,
+  SCALES,
   ageHours,
   ageMarks,
   frameRange,
@@ -131,5 +133,77 @@ describe("a timeline of copies minutes apart", () => {
 
   it("calls the start of a real-time axis now", () => {
     expect(tickLabel(0)).toBe("now");
+  });
+});
+
+describe("the frames and scales offered", () => {
+  it("offers every frame by name", () => {
+    expect(FRAMES).toEqual([
+      { value: "all", label: "All copies" },
+      { value: "week", label: "Last 7 days" },
+      { value: "month", label: "Last 30 days" },
+      { value: "year", label: "Last year" },
+    ]);
+  });
+
+  it("offers both ways of drawing time by name", () => {
+    expect(SCALES).toEqual([
+      { value: "even", label: "Recent days wider" },
+      { value: "true", label: "Real time" },
+    ]);
+  });
+});
+
+describe("frameRange, exactly", () => {
+  it("spreads every copy a little past both ends on the even scale", () => {
+    expect(frameRange([2, 1000], "all", "even")).toEqual([2 / 1.3, 1000 * 1.3]);
+  });
+
+  it("pads real time by a share of what is shown", () => {
+    const pad = (26 - 2) * 0.04;
+    expect(frameRange([2, 26], "all", "true")).toEqual([2 - pad, 26 + pad]);
+  });
+
+  it("pads real time by at least half an hour", () => {
+    expect(frameRange([2, 3], "all", "true")).toEqual([1.5, 3.5]);
+  });
+
+  it("never starts closer than the nearest age", () => {
+    expect(frameRange([0.01, 5], "all", "even")).toEqual([
+      NEAREST_HOURS / 1.3,
+      5 * 1.3,
+    ]);
+  });
+
+  it("shows a week, a month and a year as that much time", () => {
+    expect(frameRange([2, 10_000], "week", "even")).toEqual([
+      2 / 1.3,
+      24 * 7 * 1.3,
+    ]);
+    expect(frameRange([2, 10_000], "month", "even")).toEqual([
+      2 / 1.3,
+      24 * 30 * 1.3,
+    ]);
+    expect(frameRange([2, 10_000], "year", "even")).toEqual([
+      2 / 1.3,
+      24 * 365 * 1.3,
+    ]);
+  });
+
+  it("counts a copy exactly a week old as inside the week", () => {
+    expect(frameRange([168, 400], "week", "even")).toEqual([
+      168 / 1.3,
+      168 * 1.3,
+    ]);
+  });
+});
+
+describe("ageMarks at the edges", () => {
+  it("keeps marks that sit exactly on either end", () => {
+    expect(ageMarks(3, 12)).toEqual([3, 6, 12]);
+  });
+
+  it("two round ages inside are enough to label the axis", () => {
+    expect(ageMarks(2, 7)).toEqual([3, 6]);
   });
 });

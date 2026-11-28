@@ -37,7 +37,7 @@ export function Sheet({
   }, [open, onClose]);
 
   useEffect(() => {
-    if (open) panelRef.current?.focus();
+    panelRef.current?.focus();
   }, [open]);
 
   if (!open) return null;
@@ -128,7 +128,7 @@ export function ConfirmDialog({
           Cancel
         </Button>
         <Button
-          variant={destructive ? "danger" : "primary"}
+          variant={destructive ? "danger" : undefined}
           onClick={onConfirm}
           loading={busy}
         >

@@ -62,16 +62,17 @@ export function HealBanner({ className }: { className?: string }) {
     );
   }
   if (status.problems.length === 0) {
-    return recentlyFinished(heal, now) ? (
+    const done = recentlyFinished(heal, now);
+    return done ? (
       <Banner
-        tone={heal?.failed ? "warning" : "info"}
+        tone={done.failed ? "warning" : "info"}
         title={
-          heal?.failed ? "The heal was stopped" : "Your home server was healed"
+          done.failed ? "The heal was stopped" : "Your home server was healed"
         }
         className={className}
         action={link("Details")}
       >
-        {heal?.failed
+        {done.failed
           ? "Every machine was put back as it was."
           : "Add your services back with “Add from backup”."}
       </Banner>
@@ -373,9 +374,8 @@ export function ForceHealCard() {
     );
   }
   if (s.problems.length === 0) {
-    return heal && recentlyFinished(heal, now) ? (
-      <HealProgress heal={heal} />
-    ) : null;
+    const done = recentlyFinished(heal, now);
+    return done ? <HealProgress heal={done} /> : null;
   }
 
   const gone = s.survey.machines.filter((m) => !m.answers);
@@ -396,7 +396,7 @@ export function ForceHealCard() {
               </span>
             </p>
           )}
-          {s.survey.lost_groups !== null && s.survey.lost_groups > 0 && (
+          {(s.survey.lost_groups ?? 0) > 0 && (
             <p>
               {s.survey.lost_groups} group
               {s.survey.lost_groups === 1 ? "" : "s"} of files have no copy on a

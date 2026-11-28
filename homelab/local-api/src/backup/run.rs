@@ -324,13 +324,20 @@ fn incomplete(failures: &[String]) -> anyhow::Result<()> {
     )
 }
 
+fn tree_folder<'a>(
+    in_tree: &'a [crate::tree::Claimed],
+    namespace: &str,
+    claim: &str,
+) -> Option<&'a str> {
+    in_tree
+        .iter()
+        .find(|c| c.namespace == namespace && c.claim == claim)
+        .map(|c| c.folder.as_str())
+}
+
 fn outside_tree_failures(pvcs: &[PvcInfo], in_tree: &[crate::tree::Claimed]) -> Vec<String> {
     pvcs.iter()
-        .filter(|p| {
-            !in_tree
-                .iter()
-                .any(|c| c.namespace == p.namespace && c.claim == p.name)
-        })
+        .filter(|p| tree_folder(in_tree, &p.namespace, &p.name).is_none())
         .map(|p| {
             format!(
                 "{} keeps its data the old way, outside the file tree, and is not backed up — uninstall this service and install it again to move it into the tree",
@@ -589,16 +596,10 @@ async fn sweep_staging(keep: &[String]) {
     }
 }
 
-#[cfg(unix)]
 fn private_dir(dir: &str) -> std::io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     std::fs::create_dir_all(dir)
         .and_then(|()| std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)))
-}
-
-#[cfg(not(unix))]
-fn private_dir(dir: &str) -> std::io::Result<()> {
-    std::fs::create_dir_all(dir)
 }
 
 async fn snapshot_cluster<H: Host>(
@@ -824,10 +825,8 @@ async fn snapshot_cluster_inner<H: Host>(
                     .map(|p| {
                         let snap = pinned.get(&(ns.clone(), p.name.clone()));
                         let store = crate::routers::folder_backup::store(ns);
-                        let folder = in_tree
-                            .iter()
-                            .find(|c| &c.namespace == ns && c.claim == p.name)
-                            .map(|c| (store.as_str(), c.folder.as_str()));
+                        let folder = tree_folder(&in_tree, ns, &p.name)
+                            .map(|folder| (store.as_str(), folder));
                         catalog_pvc(&p.name, &p.capacity, snap, folder)
                     })
                     .collect()
@@ -1189,6 +1188,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_staging_directory_is_created_readable_only_by_its_owner() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir().unwrap();
+        let staged = dir.path().join("a").join("b");
+        private_dir(&staged.to_string_lossy()).unwrap();
+        let mode = std::fs::metadata(&staged).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
+    }
+
+    #[test]
     fn a_backup_missing_a_part_deletes_no_older_copy() {
         let err = incomplete(&["its folders: timed out".into()]).unwrap_err();
         assert!(
@@ -1226,6 +1235,24 @@ mod tests {
         assert_eq!(failures.len(), 1, "{failures:?}");
         assert!(failures[0].starts_with("old-data "), "{}", failures[0]);
         assert!(failures[0].contains("install it again"), "{}", failures[0]);
+    }
+
+    #[test]
+    fn a_volume_finds_its_folder_only_by_both_its_namespace_and_its_claim() {
+        let claimed = |namespace: &str, claim: &str, folder: &str| crate::tree::Claimed {
+            namespace: namespace.into(),
+            claim: claim.into(),
+            folder: folder.into(),
+        };
+        let in_tree = vec![
+            claimed("yolab-notes", "cache", "notes.cache"),
+            claimed("yolab-wiki", "home", "wiki"),
+            claimed("yolab-notes", "home", "notes"),
+        ];
+        assert_eq!(tree_folder(&in_tree, "yolab-notes", "home"), Some("notes"));
+        assert_eq!(tree_folder(&in_tree, "yolab-wiki", "home"), Some("wiki"));
+        assert_eq!(tree_folder(&in_tree, "yolab-wiki", "cache"), None);
+        assert_eq!(tree_folder(&in_tree, "yolab-gone", "data"), None);
     }
 
     #[test]
@@ -2910,8 +2937,14 @@ mod tests {
                 .ok("restic prune", "");
             let b = Backend { kube, host };
 
+            let logs = crate::testkit::capture_logs();
             start_app(&b, ns, MANUAL_TRIGGER).await.unwrap();
             assert!(drive_next(&b, &cfg()).await.unwrap());
+            assert!(
+                logs.contain("backup: yolab-budget was over its budget; deleted"),
+                "{}",
+                logs.text()
+            );
 
             let set = only_set(&kept);
             assert_eq!(set["state"], SUCCEEDED, "{set}");
@@ -2957,8 +2990,10 @@ mod tests {
                 .ok("restic prune", "");
             let b = Backend { kube, host };
 
+            let logs = crate::testkit::capture_logs();
             start_app(&b, ns, MANUAL_TRIGGER).await.unwrap();
             assert!(drive_next(&b, &cfg()).await.unwrap());
+            assert!(!logs.contain("over its budget"), "{}", logs.text());
 
             let set = only_set(&kept);
             assert_eq!(set["state"], SUCCEEDED, "{set}");
@@ -3004,6 +3039,70 @@ mod tests {
             let (tick, sets) = scheduled_with(settings(true, "* * * * *", 50), restic()).await;
             assert!(matches!(tick, Tick::Done));
             assert_eq!(queued_by_the_schedule(&sets), vec!["yolab-notes"]);
+        }
+
+        async fn another_backup_running(kube: &Client) {
+            let mut other = set(&new_id(), RUNNING);
+            other.namespace = "yolab-other".into();
+            SETS.update(kube, |sets: &mut Vec<BackupSet>| sets.push(other.clone()))
+                .await
+                .unwrap();
+        }
+
+        #[tokio::test]
+        async fn a_service_queued_while_another_backup_runs_is_work_done() {
+            let (_server, kube, kept) =
+                a_service_whose_settings_answer(vec![], 200, settings(true, "* * * * *", 50)).await;
+            let b = Backend {
+                kube,
+                host: restic(),
+            };
+            another_backup_running(&b.kube).await;
+            start(&b, MANUAL_TRIGGER).await.unwrap();
+            assert!(matches!(schedule(&b).await.unwrap(), Tick::Done));
+            let sets = kept.data("sets");
+            assert_eq!(queued_by_the_schedule(&sets), vec!["yolab-notes"]);
+        }
+
+        #[tokio::test]
+        async fn the_nightly_snapshot_queued_while_another_backup_runs_is_work_done() {
+            let (_server, kube, kept) =
+                a_service_whose_settings_answer(vec![], 200, settings(false, "* * * * *", 50))
+                    .await;
+            let b = Backend {
+                kube,
+                host: restic(),
+            };
+            another_backup_running(&b.kube).await;
+            assert!(matches!(schedule(&b).await.unwrap(), Tick::Done));
+            let sets = kept.data("sets");
+            assert!(queued_by_the_schedule(&sets).is_empty(), "{sets}");
+            assert_eq!(sets[0]["triggered_by"], "schedule-dr", "{sets}");
+            assert_eq!(sets[0]["state"], QUEUED, "{sets}");
+        }
+
+        #[tokio::test]
+        async fn a_service_already_waiting_is_not_queued_again_by_the_schedule() {
+            let (_server, kube, _kept) =
+                a_service_whose_settings_answer(vec![], 200, settings(true, "* * * * *", 50)).await;
+            let b = Backend {
+                kube,
+                host: restic(),
+            };
+            another_backup_running(&b.kube).await;
+            start_app(&b, "yolab-notes", MANUAL_TRIGGER).await.unwrap();
+            let logs = crate::testkit::capture_logs();
+            schedule(&b).await.unwrap();
+            assert!(
+                logs.contain("backup: queued DR snapshot"),
+                "{}",
+                logs.text()
+            );
+            assert!(
+                !logs.contain("backup: queued yolab-notes"),
+                "{}",
+                logs.text()
+            );
         }
 
         #[tokio::test]

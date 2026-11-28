@@ -16,16 +16,14 @@ export function setUnauthorizedHandler(fn: (() => void) | null) {
   onUnauthorized = fn;
 }
 
-function errorMessageFrom(body: string, status: number): string {
-  let message = body || `Request failed (${status})`;
+function errorMessageFrom(body: string | undefined, status: number): string {
+  const message = body || `Request failed (${status})`;
   try {
-    const parsed: unknown = JSON.parse(body);
-    if (parsed && typeof parsed === "object" && "error" in parsed) {
-      message = String((parsed as { error: unknown }).error);
-    }
-    // eslint-disable-next-line no-empty
-  } catch {}
-  return message;
+    const parsed = JSON.parse(message) as { error?: unknown };
+    return "error" in parsed ? String(parsed.error) : message;
+  } catch {
+    return message;
+  }
 }
 
 function send(path: string, init?: RequestInit): Promise<Response> {
@@ -44,7 +42,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(401, "Your session expired. Please sign in again.");
   }
   if (!res.ok) {
-    const body = await res.text().catch(() => "");
+    const body = await res.text().catch(() => undefined);
     throw new ApiError(res.status, errorMessageFrom(body, res.status));
   }
 
@@ -57,12 +55,12 @@ export const api = {
   post: <T>(path: string, body?: unknown) =>
     request<T>(path, {
       method: "POST",
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: JSON.stringify(body),
     }),
   put: <T>(path: string, body?: unknown) =>
     request<T>(path, {
       method: "PUT",
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: JSON.stringify(body),
     }),
   del: <T>(path: string) => request<T>(path, { method: "DELETE" }),
   upload: <T>(path: string, body: Blob) =>
@@ -100,7 +98,7 @@ export async function streamEvents(
     return { ok: false, error: "Your session expired. Please sign in again." };
   }
   if (!res.ok || !res.body) {
-    const body = await res.text().catch(() => "");
+    const body = await res.text().catch(() => undefined);
     return { ok: false, error: errorMessageFrom(body, res.status) };
   }
   onOpen();

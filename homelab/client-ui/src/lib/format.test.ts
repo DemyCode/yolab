@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatBytes,
+  formatDateTime,
   generateSecret,
   creditStatus,
   formatEuros,
@@ -152,5 +153,43 @@ describe("formatEuros", () => {
 describe("relativeTime against the clock", () => {
   it("measures from now when no time is given", () => {
     expect(relativeTime(new Date())).toBe("just now");
+  });
+});
+
+describe("format boundaries", () => {
+  it("rounds a fraction of a byte to a whole byte", () => {
+    expect(formatBytes(12.5)).toBe("13 B");
+  });
+
+  it("drops the decimal from exactly a hundred of a unit up", () => {
+    expect(formatBytes(100_000)).toBe("100 KB");
+    expect(formatBytes(100_400)).toBe("100 KB");
+    expect(formatBytes(99_940)).toBe("99.9 KB");
+  });
+
+  it("writes a date with a short month and no seconds", () => {
+    const shown = formatDateTime(new Date(2026, 0, 1, 9, 5, 7));
+    expect(shown).toMatch(/Jan/);
+    expect(shown).toMatch(/2026/);
+    expect(shown).not.toMatch(/:07/);
+  });
+
+  it("gives the date once a whole day has passed", () => {
+    const now = new Date(2026, 0, 2, 12, 0, 0);
+    const dayAgo = new Date(2026, 0, 1, 12, 0, 0);
+    expect(relativeTime(dayAgo, now)).toBe(formatDateTime(dayAgo));
+    expect(relativeTime(new Date(now.getTime() - 23 * 3_600_000), now)).toBe(
+      "23 hours ago",
+    );
+  });
+
+  it("calls 45 seconds a minute", () => {
+    expect(roughDuration(45_000)).toBe("a minute");
+    expect(roughDuration(44_999)).toBe("a few seconds");
+  });
+
+  it("calls sixty minutes an hour", () => {
+    expect(roughDuration(60 * 60_000)).toBe("an hour");
+    expect(roughDuration(59 * 60_000)).toBe("59 minutes");
   });
 });

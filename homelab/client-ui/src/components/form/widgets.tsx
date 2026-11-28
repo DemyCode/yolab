@@ -13,7 +13,6 @@ import { Input, Toggle } from "@/components/ui/input";
 import { ApiError } from "@/lib/api";
 import { generateSecret } from "@/lib/format";
 import {
-  ROOT_FOLDER,
   cleanFolder,
   folderAllowed,
   folderTrail,
@@ -241,7 +240,7 @@ export function TreeFolderWidget(props: WidgetProps) {
       setActive((a) => (a - 1 + folders.length) % folders.length);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      const chosen = folders[Math.min(active, folders.length - 1)];
+      const chosen = folders[active];
       if (chosen) go(joinFolder(at, chosen));
     } else if (e.key === "Backspace" && filter === "" && at !== "") {
       e.preventDefault();
@@ -291,8 +290,7 @@ export function TreeFolderWidget(props: WidgetProps) {
 
   const here = shownFolder(at);
   const pickedHere = picked === at;
-  const choice = at === "" ? ROOT_FOLDER : here;
-  const allowed = folderAllowed(schema.pattern, choice);
+  const allowed = folderAllowed(schema.pattern, here);
 
   return (
     <div className="space-y-2">
@@ -359,7 +357,7 @@ export function TreeFolderWidget(props: WidgetProps) {
           <Button
             type="button"
             size="sm"
-            variant={pickedHere ? "secondary" : "primary"}
+            variant={pickedHere ? "secondary" : undefined}
             disabled={
               locked || pickedHere || !allowed || Boolean(known?.failure)
             }
@@ -368,7 +366,7 @@ export function TreeFolderWidget(props: WidgetProps) {
                 ? undefined
                 : `This version of the service cannot use ${here}`
             }
-            onClick={() => onChange(choice)}
+            onClick={() => onChange(here)}
             className="shrink-0 font-mono"
           >
             {pickedHere ? `Using ${here}` : `Use ${here}`}

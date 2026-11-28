@@ -290,3 +290,76 @@ describe("store edge cases", () => {
     expect(names(similar)).toEqual(["y"]);
   });
 });
+
+describe("store boundaries", () => {
+  it("shows a million as 1M and an even hundred thousand without decimals", () => {
+    expect(formatCount(1_000_000)).toBe("1M");
+    expect(formatCount(100_400)).toBe("100k");
+    expect(formatCount(Number.POSITIVE_INFINITY)).toBe("0");
+  });
+
+  it("orders by name even when popularity says otherwise", () => {
+    const apps = [app("b", { stars: 9 }), app("a", { stars: 1 })];
+    expect(sortApps(apps, "name", new Map()).map((a) => a.id)).toEqual([
+      "a",
+      "b",
+    ]);
+  });
+
+  it("titles and describes every collection", () => {
+    expect(COLLECTIONS).toEqual([
+      {
+        id: "start-here",
+        title: "Start here",
+        blurb: "What most people set up first",
+      },
+      {
+        id: "replace-google",
+        title: "Leave Google",
+        blurb: "Photos, files, documents and search, kept at home",
+      },
+      {
+        id: "family",
+        title: "For the family",
+        blurb: "Recipes, groceries, budgets and the baby",
+      },
+      {
+        id: "watch-and-listen",
+        title: "Watch and listen",
+        blurb: "Films, music, books and podcasts you own",
+      },
+      {
+        id: "privacy",
+        title: "Privacy first",
+        blurb: "Passwords, codes and sharing that never leave your hands",
+      },
+      {
+        id: "for-developers",
+        title: "For developers",
+        blurb: "Code, automation and monitoring",
+      },
+      {
+        id: "play",
+        title: "Game night",
+        blurb: "Servers for you and your friends",
+      },
+    ]);
+  });
+
+  it("links nothing that is more or less than exactly owner/repo", () => {
+    expect(githubUrl({ github: "https://github.com/owner/repo" })).toBeNull();
+    expect(githubUrl({ github: "owner/repo/tree/main" })).toBeNull();
+  });
+
+  it("calls thirty days a month and twelve months over a year", () => {
+    const now = new Date("2026-10-06T12:00:00Z");
+    expect(updatedAgo("2026-09-06T12:00:00Z", now)).toBe("a month ago");
+    expect(updatedAgo("2025-10-11T12:00:00Z", now)).toBe("over a year ago");
+  });
+
+  it("takes a member from another source when the pack's own source lacks it", () => {
+    const official = app("jellyfin");
+    const pack = app("watch", { repo: "mine", members: ["jellyfin"] });
+    expect(packMemberEntries(pack, [official])).toEqual([official]);
+  });
+});

@@ -373,3 +373,38 @@ describe("reasonOf", () => {
     );
   });
 });
+
+describe("streamEvents across chunks", () => {
+  it("joins a character whose bytes arrive in two chunks", async () => {
+    const bytes = new TextEncoder().encode("data: café\n\ndata: [DONE]\n\n");
+    const cut = bytes.indexOf(0xc3) + 1;
+    const chunks = [bytes.slice(0, cut), bytes.slice(cut)];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        streaming(async () => {
+          const value = chunks.shift();
+          return value ? { done: false, value } : { done: true };
+        }),
+      ),
+    );
+    const lines: string[] = [];
+    await streamEvents("/s", {}, (l) => lines.push(l));
+    expect(lines).toEqual(["café", "[DONE]"]);
+  });
+
+  it("says in words that a dropped connection leaves the work running", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    );
+    await expect(streamEvents("/s", {}, () => {})).resolves.toEqual({
+      ok: false,
+      dropped: true,
+      error:
+        "The connection to your server dropped. What it was doing keeps going there.",
+    });
+  });
+});

@@ -1,9 +1,10 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { BackupsPage } from "./BackupsPage";
 import { fakeServer, never, reply } from "@/test/server";
 import { renderAt } from "@/test/render";
 import { catalogApp } from "@/test/fixtures";
+import { formatBytes } from "@/lib/format";
 import type { BackedUpService, ProtectedApp } from "@/lib/backups";
 
 const app = (over: Partial<ProtectedApp> = {}): ProtectedApp => ({
@@ -209,5 +210,151 @@ describe("BackupsPage", () => {
     expect(
       await screen.findByText("The recovery key could not be read."),
     ).toBeTruthy();
+  });
+});
+
+describe("BackupsPage, exactly", () => {
+  it("shows a saved service with its icon and size, and nothing to warn about", async () => {
+    serve({
+      "GET /api/backups/protected": { configured: true, apps: [app()] },
+    });
+    const { container } = renderAt(<BackupsPage />);
+    expect(await screen.findByText("gitea")).toBeTruthy();
+    expect(
+      container.querySelector('img[src="/icons/gitea.svg"]'),
+    ).not.toBeNull();
+    expect(screen.getAllByText(formatBytes(2048))).toHaveLength(2);
+    expect(screen.queryByText("—")).toBeNull();
+    expect(container.querySelector(".ring-surface")).toBeNull();
+    expect(screen.queryByText(/no recent backup/)).toBeNull();
+    expect(screen.queryByText("Removed services")).toBeNull();
+    expect(
+      screen.getByText(/of encrypted copies/).closest("p")!.textContent,
+    ).toMatch(/^2 KB of encrypted copies/);
+  });
+
+  it("marks a failed service without a pulse and a running one with it", async () => {
+    serve({
+      "GET /api/backups/protected": {
+        configured: true,
+        apps: [
+          app({ namespace: "a", instance_name: "a", state: "failed" }),
+          app({ namespace: "b", instance_name: "b", state: "running" }),
+        ],
+      },
+    });
+    const { container } = renderAt(<BackupsPage />);
+    await screen.findByText("a");
+    const dot = (color: string) =>
+      container.querySelector(`span.ring-surface.${color}`)!.className;
+    expect(dot("bg-danger")).not.toContain("animate-pulse");
+    expect(dot("bg-primary")).toContain("animate-pulse");
+  });
+
+  it("says it of one service and them of several", async () => {
+    const server = serve({
+      "GET /api/backups/protected": {
+        configured: true,
+        apps: [app({ state: "failed" })],
+      },
+    });
+    const { unmount } = renderAt(<BackupsPage />);
+    expect(
+      await screen.findByText(/Anything changed in it since/),
+    ).toBeTruthy();
+    unmount();
+    server.routes["GET /api/backups/protected"] = {
+      configured: true,
+      apps: [
+        app({ namespace: "a", instance_name: "a", state: "failed" }),
+        app({ namespace: "b", instance_name: "b", state: "failed" }),
+      ],
+    };
+    renderAt(<BackupsPage />);
+    expect(
+      await screen.findByText(/Anything changed in them since/),
+    ).toBeTruthy();
+  });
+
+  it("puts a problem before the warning, and clears it once the key is shown", async () => {
+    const server = serve({
+      "GET /api/backups/protected": {
+        configured: true,
+        apps: [app({ state: "failed" })],
+      },
+      "GET /api/backups/recovery-key": { configured: false },
+    });
+    renderAt(<BackupsPage />);
+    expect(await screen.findByText("gitea has no recent backup")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    expect(
+      await screen.findByText("There is no recovery key on this server yet."),
+    ).toBeTruthy();
+    expect(screen.queryByText("gitea has no recent backup")).toBeNull();
+    server.routes["GET /api/backups/recovery-key"] = {
+      configured: true,
+      recovery_key: "K-9",
+    };
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    expect(await screen.findByText("K-9")).toBeTruthy();
+    expect(
+      screen.queryByText("There is no recovery key on this server yet."),
+    ).toBeNull();
+  });
+
+  it("waits while backups are turned on, without the last failure", async () => {
+    const server = serve({
+      "GET /api/backups/protected": { configured: false, apps: [] },
+      "POST /api/backups/s3/enable": reply(502, '{"error":"no bucket"}'),
+    });
+    renderAt(<BackupsPage />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Turn on backups" }),
+    );
+    expect(await screen.findByText("no bucket")).toBeTruthy();
+    server.routes["POST /api/backups/s3/enable"] = never();
+    fireEvent.click(screen.getByRole("button", { name: "Turn on backups" }));
+    expect(
+      screen.getByRole("button", { name: "Turn on backups" }),
+    ).toHaveProperty("disabled", true);
+    expect(screen.queryByText("no bucket")).toBeNull();
+  });
+
+  it("offers to turn backups on when it cannot tell whether they are on", async () => {
+    serve({ "GET /api/backups/protected": reply(500, '{"error":"down"}') });
+    const { container } = renderAt(<BackupsPage />);
+    expect(await screen.findByText("Backups are off")).toBeTruthy();
+    expect(container.querySelector(".shimmer")).toBeNull();
+  });
+
+  it("adds up removed services' copies while the running ones still load", async () => {
+    serve({
+      "GET /api/backups/protected": never(),
+      "GET /api/backups/apps": {
+        configured: true,
+        apps: [gone({ size_bytes: 5e9 })],
+      },
+    });
+    renderAt(<BackupsPage />);
+    expect(await screen.findByText("5 GB")).toBeTruthy();
+  });
+
+  it("lists services before the catalog has answered", async () => {
+    serve({
+      "GET /api/backups/protected": { configured: true, apps: [app()] },
+      "GET /api/apps/catalog": never(),
+    });
+    renderAt(<BackupsPage />);
+    expect(await screen.findByText("gitea")).toBeTruthy();
+  });
+
+  it("checks on its services every ten seconds", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const server = serve();
+    renderAt(<BackupsPage />);
+    expect(await screen.findByText("Nothing to back up yet")).toBeTruthy();
+    expect(server.sent("GET", "/api/backups/protected")).toHaveLength(1);
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(server.sent("GET", "/api/backups/protected")).toHaveLength(2);
   });
 });

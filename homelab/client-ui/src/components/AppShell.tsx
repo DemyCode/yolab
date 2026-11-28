@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { ArrowLeftRight, Home, LayoutGrid, LogOut, Server } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -6,41 +5,13 @@ import { api } from "@/lib/api";
 import { Wordmark } from "@/components/Logo";
 import { ThemeControl } from "@/components/ThemeControl";
 import { changeServer, inYolabShell } from "@/lib/shell";
+import { useHideOnScroll } from "@/lib/useHideOnScroll";
 
 const NAV = [
-  { to: "/", icon: Home, label: "Home", end: true },
+  { to: "/", icon: Home, label: "Home" },
   { to: "/add", icon: LayoutGrid, label: "Services" },
   { to: "/system", icon: Server, label: "System" },
 ];
-
-function useHideOnScroll(threshold = 10) {
-  const [hidden, setHidden] = useState(false);
-  const lastY = useRef(0);
-
-  useEffect(() => {
-    lastY.current = window.scrollY;
-    let queued = false;
-
-    const onScroll = () => {
-      if (queued) return;
-      queued = true;
-      requestAnimationFrame(() => {
-        const y = window.scrollY;
-        const dy = y - lastY.current;
-        if (Math.abs(dy) > threshold) {
-          setHidden(dy > 0 && y > 72);
-          lastY.current = y;
-        }
-        queued = false;
-      });
-    };
-
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [threshold]);
-
-  return hidden;
-}
 
 export function AppShell({ onLogout }: { onLogout: () => void }) {
   const navHidden = useHideOnScroll();
@@ -61,11 +32,10 @@ export function AppShell({ onLogout }: { onLogout: () => void }) {
         </div>
 
         <nav className="flex-1 space-y-1">
-          {NAV.map(({ to, icon: Icon, label, end }) => (
+          {NAV.map(({ to, icon: Icon, label }) => (
             <NavLink
               key={to}
               to={to}
-              end={end}
               className={({ isActive }) =>
                 cn(
                   "flex items-center gap-3 rounded-control px-3 py-2.5 text-sm transition-colors",
@@ -115,11 +85,10 @@ export function AppShell({ onLogout }: { onLogout: () => void }) {
           navHidden && "translate-y-full",
         )}
       >
-        {NAV.map(({ to, icon: Icon, label, end }) => (
+        {NAV.map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}
             to={to}
-            end={end}
             className={({ isActive }) =>
               cn(
                 "flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors",

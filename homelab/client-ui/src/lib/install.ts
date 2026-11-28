@@ -1,5 +1,5 @@
 import type { AppDefinition } from "@/types/apps";
-import type { RestoreChoices } from "./restore";
+import type { RestoreChoices, RestoreMode } from "./restore";
 import {
   addressField,
   chosenBranchDefaults,
@@ -50,6 +50,14 @@ export function copiesDataByDefault(mode: InstallMode): boolean {
 
 export function snapshotNamespace(origin: InstallOrigin): string | null {
   return origin.mode === "restore" ? origin.namespace : null;
+}
+
+export function snapshotOf(origin: InstallOrigin): string {
+  return origin.mode === "restore" ? origin.snapshot : "";
+}
+
+export function restoreModeFor(replacing: boolean): RestoreMode {
+  return replacing ? "in-place" : "reinstall";
 }
 
 export function installSource(
@@ -138,24 +146,12 @@ export interface BlockerInput {
   instanceName: string;
   requiredMissing: boolean;
   folderProblem: string | null;
-  withData: boolean;
-  needsBackup: boolean;
-  snapshot: string;
-  snapshotsLoaded: boolean;
-  snapshotCount: number;
 }
 
 export function installBlocker(input: BlockerInput): string | null {
   if (!input.instanceName) return "This service has no name to install under.";
   if (input.requiredMissing) return "Fill in everything marked required.";
-  if (input.folderProblem) return input.folderProblem;
-  if (input.withData && input.needsBackup) {
-    if (input.snapshotsLoaded && input.snapshotCount === 0) {
-      return "There is no backup to copy data from yet.";
-    }
-    if (!input.snapshot) return "Pick the backup to copy data from.";
-  }
-  return null;
+  return input.folderProblem;
 }
 
 export function seedForm(
@@ -192,11 +188,10 @@ export type RestoreTarget = "replace" | "new";
 
 export function runningFromBackup(
   namespace: string | null,
-  installed: { instance_name: string }[],
+  installed: { instance_name: string }[] | undefined,
 ): string | null {
-  if (!namespace) return null;
   return (
-    installed.find((a) => `yolab-${a.instance_name}` === namespace)
+    installed?.find((a) => `yolab-${a.instance_name}` === namespace)
       ?.instance_name ?? null
   );
 }

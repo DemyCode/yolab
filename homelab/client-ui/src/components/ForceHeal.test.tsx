@@ -1,5 +1,5 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { ForceHealCard, HealBanner } from "./ForceHeal";
 import { fakeServer, reply, settle } from "@/test/server";
 import { renderAt } from "@/test/render";
@@ -72,6 +72,34 @@ const reset = (phase: MachineReset["phase"]): MachineReset => ({
 function serve(s: HealStatus) {
   return fakeServer({ "GET /api/heal": s, "POST /api/heal": undefined });
 }
+
+function deferred<T>() {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>((a) => {
+    resolve = a;
+  });
+  return { promise, resolve };
+}
+
+const classOf = (el: Element | null | undefined) =>
+  el?.getAttribute("class") ?? "";
+
+describe("ForceHeal lists", () => {
+  it("gives every problem and every machine to leave out its own row", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    serve(
+      status({
+        problems: ["machines_gone", "data_unreachable"],
+        plan: { keep_machines: ["node2"], remove_machines: ["node1", "node3"] },
+      }),
+    );
+    renderAt(<ForceHealCard />);
+    fireEvent.click(await screen.findByRole("button", { name: "FORCE HEAL" }));
+    expect(screen.getByLabelText("Type node3 to confirm")).toBeTruthy();
+    const messages = errors.mock.calls.map((c) => String(c[0]));
+    expect(messages.filter((m) => /\bkey\b/.test(m))).toEqual([]);
+  });
+});
 
 describe("HealBanner", () => {
   it("shows nothing before it knows, or when all is well", async () => {
@@ -391,6 +419,247 @@ describe("ForceHealCard", () => {
     );
     await waitFor(() =>
       expect(server.sent("GET", "/api/heal").length).toBeGreaterThan(1),
+    );
+  });
+});
+
+describe("HealBanner details", () => {
+  it("links to the progress with a small secondary button", async () => {
+    serve(status({ heal: heal() }));
+    renderAt(<HealBanner />);
+    const link = await screen.findByRole("link", { name: "See progress" });
+    expect(link.classList.contains("h-9")).toBe(true);
+    expect(link.classList.contains("bg-surface")).toBe(true);
+  });
+});
+
+describe("ForceHealCard steps", () => {
+  it("names the single step of a stop", async () => {
+    serve(status({ heal: heal({ step: "undo", failed: "node1 failed" }) }));
+    const { container } = renderAt(<ForceHealCard />);
+    await screen.findByText("Stopping the heal");
+    expect(container.querySelector("ol li")?.textContent).toBe(
+      "Putting every machine back as it was",
+    );
+  });
+
+  it("ticks off steps already done, spins the current one and dims the rest", async () => {
+    serve(status({ heal: heal() }));
+    const { container } = renderAt(<ForceHealCard />);
+    await screen.findByText("Healing the cluster from node2");
+    const rows = [...container.querySelectorAll("ol li")];
+    const icons = rows.map((li) => classOf(li.querySelector("svg")));
+    expect(icons.map((c) => c.includes("text-success"))).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(icons.map((c) => c.includes("animate-spin"))).toEqual([
+      false,
+      false,
+      true,
+      false,
+    ]);
+    expect(icons[3]).toContain("text-fg-subtle");
+    const labels = rows.map((li) => classOf(li.querySelector(".min-w-0 > p")));
+    expect(labels.every((c) => c.includes("text-sm"))).toBe(true);
+    expect(labels.map((c) => c.includes("font-medium"))).toEqual([
+      false,
+      false,
+      true,
+      false,
+    ]);
+  });
+
+  it("shows every step done once the heal finished", async () => {
+    serve(status({ heal: heal({ running: false, finished_at: nowSecs() }) }));
+    const { container } = renderAt(<ForceHealCard />);
+    await screen.findByText("The cluster was healed");
+    const rows = [...container.querySelectorAll("ol li")];
+    expect(rows).toHaveLength(4);
+    for (const li of rows) {
+      expect(classOf(li.querySelector("svg"))).toContain("text-success");
+      expect(classOf(li.querySelector(".min-w-0 > p"))).toContain(
+        "text-fg-muted",
+      );
+    }
+    expect(
+      screen.getByText(
+        "The cluster is as fresh as a new installation. Add your services back from backup on the home page, and switch your disks back on here.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Left out/)).toBeNull();
+    const backup = screen.getByRole("link", {
+      name: "Add services from backup",
+    });
+    expect(backup.classList.contains("h-9")).toBe(true);
+  });
+
+  it("names the machines a finished heal left out", async () => {
+    serve(
+      status({
+        heal: heal({
+          running: false,
+          finished_at: nowSecs(),
+          removed_machines: ["node1", "node3"],
+        }),
+      }),
+    );
+    renderAt(<ForceHealCard />);
+    expect((await screen.findByText(/Left out:/)).textContent).toBe(
+      "Left out: node1, node3. To use them again, install them again.",
+    );
+  });
+});
+
+describe("ForceHealCard healing again", () => {
+  it("does not offer it before the cluster is being rebuilt", async () => {
+    serve(
+      status({
+        heal: heal({ step: "restart" }),
+        problems: ["kubernetes_down"],
+      }),
+    );
+    renderAt(<ForceHealCard />);
+    await screen.findByText("Healing the cluster from node2");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("offers it while every machine is being put back", async () => {
+    serve(
+      status({
+        heal: heal({ step: "undo" }),
+        problems: ["kubernetes_down"],
+      }),
+    );
+    renderAt(<ForceHealCard />);
+    expect(
+      await screen.findByRole("button", { name: "FORCE HEAL again" }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Force heal the cluster?")).toBeNull();
+  });
+});
+
+describe("ForceHealCard problems", () => {
+  it("lists who does not answer after a colon", async () => {
+    serve(
+      status(
+        { problems: ["machines_gone"] },
+        {
+          machines: [
+            machine({ answers: false }),
+            machine({ label: "node3", answers: false }),
+          ],
+        },
+      ),
+    );
+    renderAt(<ForceHealCard />);
+    expect((await screen.findByText(/Not answering:/)).textContent).toBe(
+      "Not answering: node1, node3",
+    );
+  });
+
+  it("says nothing of lost files when no group is lost", async () => {
+    serve(status({ problems: ["ceph_no_quorum"] }, { lost_groups: 0 }));
+    renderAt(<ForceHealCard />);
+    await screen.findByText("Storage has lost its quorum");
+    expect(screen.queryByText(/groups? of files/)).toBeNull();
+  });
+});
+
+describe("HealDialog", () => {
+  it("words the plan with its spaces and separators", async () => {
+    serve(
+      status(
+        {
+          problems: ["machines_gone"],
+          plan: {
+            keep_machines: ["node2", "node4"],
+            remove_machines: ["node1", "node3"],
+          },
+        },
+        { unreadable: ["node1: timeout", "node3: refused"] },
+      ),
+    );
+    renderAt(<ForceHealCard />);
+    fireEvent.click(await screen.findByRole("button", { name: "FORCE HEAL" }));
+    expect(screen.getByText(/brand new\./).textContent).toContain(
+      "they were brand new. Every service and every stored file on them is erased. Afterwards,",
+    );
+    expect(screen.getByText(/The new cluster:/).textContent).toContain(
+      "The new cluster: node2, node4, created by node2.",
+    );
+    expect(screen.getByText(/Left out for good:/).textContent).toContain(
+      "Left out for good: node1, node3. They must",
+    );
+    expect(screen.getByText(/Could not read:/).textContent).toContain(
+      "Could not read: node1: timeout; node3: refused. The list of",
+    );
+  });
+
+  it("starts with empty boxes and keeps what is typed in them", async () => {
+    serve(
+      status({
+        problems: ["machines_gone"],
+        plan: { keep_machines: ["node2"], remove_machines: ["node1"] },
+      }),
+    );
+    renderAt(<ForceHealCard />);
+    fireEvent.click(await screen.findByRole("button", { name: "FORCE HEAL" }));
+    const phrase = screen.getByLabelText(
+      "Type HEAL to continue",
+    ) as HTMLInputElement;
+    const node1 = screen.getByLabelText(
+      "Type node1 to confirm",
+    ) as HTMLInputElement;
+    expect([phrase.value, node1.value]).toEqual(["", ""]);
+    fireEvent.change(node1, { target: { value: "nod" } });
+    expect(node1.value).toBe("nod");
+  });
+
+  it("asks for HEAL even when no machine is left out", async () => {
+    serve(status({ problems: ["kubernetes_down"] }));
+    renderAt(<ForceHealCard />);
+    fireEvent.click(await screen.findByRole("button", { name: "FORCE HEAL" }));
+    expect(screen.queryByText(/Make sure each of these machines/)).toBeNull();
+    const go = screen.getByRole("button", {
+      name: "Erase everything and heal",
+    });
+    expect(go).toHaveProperty("disabled", true);
+    fireEvent.change(screen.getByLabelText("Type HEAL to continue"), {
+      target: { value: "HEAL" },
+    });
+    expect(go).toHaveProperty("disabled", false);
+  });
+
+  it("locks the dialog while the heal starts and clears the last error", async () => {
+    const server = serve(status({ problems: ["kubernetes_down"] }));
+    server.routes["POST /api/heal"] = reply(409, '{"error":"already healing"}');
+    renderAt(<ForceHealCard />);
+    fireEvent.click(await screen.findByRole("button", { name: "FORCE HEAL" }));
+    expect(document.querySelector("p.text-danger")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Type HEAL to continue"), {
+      target: { value: "HEAL" },
+    });
+    const go = screen.getByRole("button", {
+      name: "Erase everything and heal",
+    });
+    fireEvent.click(go);
+    const shown = await screen.findByText("already healing");
+    expect(shown.tagName).toBe("P");
+    expect(shown.className).toContain("text-danger");
+    const pending = deferred<undefined>();
+    server.routes["POST /api/heal"] = () => pending.promise;
+    fireEvent.click(go);
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    expect(screen.queryByText("already healing")).toBeNull();
+    await act(async () => pending.resolve(undefined));
+    await waitFor(() =>
+      expect(screen.queryByText("Force heal the cluster?")).toBeNull(),
     );
   });
 });

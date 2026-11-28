@@ -8,72 +8,60 @@ export interface Remembered<T> {
 
 const memory = new Map<string, Remembered<unknown>>();
 
-function storage(): Storage | null {
-  try {
-    return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-
 export function remember<T>(key: string, data: T, savedAt: number): void {
   const prev = memory.get(key);
   if (prev && prev.savedAt > savedAt) return;
   const entry: Remembered<T> = { data, savedAt };
   memory.set(key, entry);
   try {
-    storage()?.setItem(PREFIX + key, JSON.stringify(entry));
+    localStorage.setItem(PREFIX + key, JSON.stringify(entry));
   } catch {
     forget(key);
     memory.set(key, entry);
   }
 }
 
-export function recall<T>(key: string, now = Date.now()): Remembered<T> | null {
-  let entry = memory.get(key) as Remembered<T> | undefined;
-  if (!entry) {
-    try {
-      const raw = storage()?.getItem(PREFIX + key);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Remembered<T>;
-        if (typeof parsed?.savedAt === "number" && "data" in parsed) {
-          entry = parsed;
-          memory.set(key, parsed);
-        }
-      }
-    } catch {
-      entry = undefined;
-    }
+function stored<T>(key: string): Remembered<T> | null {
+  try {
+    const parsed = JSON.parse(
+      String(localStorage.getItem(PREFIX + key)),
+    ) as Remembered<T>;
+    if (typeof parsed.savedAt !== "number" || !("data" in parsed)) return null;
+    memory.set(key, parsed);
+    return parsed;
+  } catch {
+    return null;
   }
-  if (!entry) return null;
-  if (now - entry.savedAt > MAX_AGE_MS) {
+}
+
+export function recall<T>(key: string, now = Date.now()): Remembered<T> | null {
+  const entry =
+    (memory.get(key) as Remembered<T> | undefined) ?? stored<T>(key);
+  if (entry && now - entry.savedAt > MAX_AGE_MS) {
     forget(key);
     return null;
   }
   return entry;
 }
 
-export function forget(key: string): void {
+export function forget(key: string): boolean {
   memory.delete(key);
   try {
-    storage()?.removeItem(PREFIX + key);
+    localStorage.removeItem(PREFIX + key);
+    return true;
   } catch {
-    return;
+    return false;
   }
 }
 
-export function forgetAll(): void {
+export function forgetAll(): boolean {
   memory.clear();
-  const s = storage();
-  if (!s) return;
   try {
-    const keys: string[] = [];
-    for (let i = 0; i < s.length; i++) {
-      const k = s.key(i);
-      if (k?.startsWith(PREFIX)) keys.push(k);
-    }
-    keys.forEach((k) => s.removeItem(k));
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith(PREFIX))
+      .forEach((k) => localStorage.removeItem(k));
+    return true;
   } catch {
-    return;
+    return false;
   }
 }

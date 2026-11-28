@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import {
   HEAL_PROBLEM_LABELS,
   HEAL_STEP_LABELS,
@@ -6,11 +7,13 @@ import {
   healedFrom,
   oneBanner,
   recentlyFinished,
+  useHealStatus,
   type Heal,
   type HealProblem,
   type HealStatus,
   type MachineReset,
 } from "./heal";
+import { fakeServer } from "@/test/server";
 
 const reset = (phase: MachineReset["phase"]): MachineReset => ({
   heal_id: "h1",
@@ -157,7 +160,7 @@ describe("the heal banner", () => {
         1001,
       ),
     ).toBe("warning");
-    expect(recentlyFinished(finishedHeal(1000), 1000 + 25 * 3600)).toBe(false);
+    expect(recentlyFinished(finishedHeal(1000), 1000 + 25 * 3600)).toBeNull();
   });
 });
 
@@ -178,5 +181,45 @@ describe("the heal banner while healing", () => {
         0,
       ),
     ).toBe("info");
+  });
+});
+
+describe("when a heal counts as recently finished", () => {
+  it("is the finished heal itself, so its outcome can be shown", () => {
+    const heal = finishedHeal(1000);
+    expect(recentlyFinished(heal, 1001)).toBe(heal);
+  });
+
+  it("stops exactly a day after the heal finished", () => {
+    expect(recentlyFinished(finishedHeal(1000), 1000 + 24 * 3600)).toBeNull();
+    expect(
+      recentlyFinished(finishedHeal(1000), 1000 + 24 * 3600 - 1),
+    ).not.toBeNull();
+  });
+
+  it("is not a heal that never finished, or still runs", () => {
+    expect(
+      recentlyFinished({ ...finishedHeal(0), finished_at: null }, 0),
+    ).toBeNull();
+    expect(
+      recentlyFinished({ ...finishedHeal(1000), running: true }, 1001),
+    ).toBeNull();
+    expect(recentlyFinished(null, 0)).toBeNull();
+  });
+});
+
+describe("useHealStatus", () => {
+  it("asks again after the interval it is given", async () => {
+    vi.useFakeTimers();
+    Object.defineProperty(document, "visibilityState", {
+      value: "visible",
+      configurable: true,
+    });
+    const server = fakeServer({ "GET /api/heal": status([]) });
+    renderHook(() => useHealStatus(5000));
+    await act(async () => {});
+    expect(server.sent("GET", "/api/heal")).toHaveLength(1);
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(server.sent("GET", "/api/heal")).toHaveLength(2);
   });
 });

@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 export type ThemeChoice = "light" | "dark" | "system";
 
 const KEY = "yolab.theme";
+const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 function systemPrefersDark(): boolean {
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
+  return window.matchMedia?.(DARK_QUERY).matches ?? false;
 }
 
 function resolve(choice: ThemeChoice): "light" | "dark" {
@@ -32,16 +33,16 @@ export function initTheme() {
 export function useTheme() {
   const [choice, setChoice] = useState<ThemeChoice>(readThemeChoice);
 
-  const set = useCallback((next: ThemeChoice) => {
+  function set(next: ThemeChoice) {
     setChoice(next);
     if (next === "system") localStorage.removeItem(KEY);
     else localStorage.setItem(KEY, next);
     apply(next);
-  }, []);
+  }
 
   useEffect(() => {
     if (choice !== "system") return;
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const mq = window.matchMedia(DARK_QUERY);
     const onChange = () => apply("system");
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);

@@ -20,9 +20,9 @@ export function formatCephBytes(bytes: number): string {
   const units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
   const i = Math.min(units.length - 1, Math.floor(Math.log2(bytes) / 10));
   const value = bytes / 1024 ** i;
-  const shown =
-    i === 0 || value >= 100 ? Math.round(value) : Number(value.toFixed(1));
-  return `${shown} ${units[i]}`;
+  const decimals =
+    i === 0 ? 0 : Math.min(1, Math.max(0, 2 - Math.floor(Math.log10(value))));
+  return `${Number(value.toFixed(decimals))} ${units[i]}`;
 }
 
 export type Tone = "ok" | "warn" | "bad";
@@ -194,7 +194,6 @@ export function pickBanner({
   if (!overview) return null;
 
   const down = overview.osds.filter((o) => !o.up && o.host !== "");
-  const phantom = overview.osds.filter((o) => !o.up && o.host === "");
   const anyUp = overview.osds.some((o) => o.up);
 
   if (down.length > 0 && (copies <= 1 || !anyUp)) {
@@ -212,6 +211,7 @@ export function pickBanner({
       body: `Your files are still there — they are stored ${copies} times, so the other copies are serving them. If the disk does not come back, switch it off below and YoLab will rebuild the missing copies on the disks that remain.`,
     };
   }
+  const phantom = overview.osds.filter((o) => !o.up);
   if (phantom.length > 0) {
     const it = phantom.length === 1 ? "it" : "them";
     return {
@@ -252,13 +252,11 @@ export function estimateChange(
   const extraNeeded = Math.max(0, (after - before) * stored);
   const freeAfter = Math.max(0, (room - extraNeeded) / after);
   const fit =
-    extraNeeded === 0
-      ? "ok"
-      : room < extraNeeded
-        ? "impossible"
-        : room < extraNeeded * 1.3
-          ? "tight"
-          : "ok";
+    room < extraNeeded
+      ? "impossible"
+      : room < extraNeeded * 1.3
+        ? "tight"
+        : "ok";
   return { freeAfter, extraNeeded, fit };
 }
 
@@ -279,22 +277,24 @@ export function usageRows(
 ): UsageRow[] {
   const rows: UsageRow[] = [];
   let other = 0;
-  for (const u of usage?.apps ?? []) {
-    const app = u.instance
-      ? apps.find((a) => a.instance_name === u.instance)
-      : undefined;
-    if (!app) {
-      other += u.bytes;
-      continue;
+  if (usage) {
+    for (const u of usage.apps) {
+      const app = u.instance
+        ? apps.find((a) => a.instance_name === u.instance)
+        : undefined;
+      if (!app) {
+        other += u.bytes;
+        continue;
+      }
+      rows.push({
+        key: u.namespace,
+        label: appDisplayName(app, catalog, apps),
+        bytes: u.bytes,
+        instance: app.instance_name,
+        appId: app.app_id,
+        icon: catalogEntry(app, catalog)?.icon,
+      });
     }
-    rows.push({
-      key: u.namespace,
-      label: appDisplayName(app, catalog, apps),
-      bytes: u.bytes,
-      instance: app.instance_name,
-      appId: app.app_id,
-      icon: catalogEntry(app, catalog)?.icon,
-    });
   }
   if (imagesBytes > 0) {
     rows.push({ key: "images", label: "Service programs", bytes: imagesBytes });

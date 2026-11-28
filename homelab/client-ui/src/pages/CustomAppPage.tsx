@@ -201,7 +201,7 @@ export default function CustomAppPage() {
                     e.target.value
                       .toLowerCase()
                       .replace(/[^a-z0-9]+/g, "-")
-                      .replace(/^-+|-+$/g, ""),
+                      .replace(/^-|-$/g, ""),
                   );
               }}
               placeholder="My Thing"

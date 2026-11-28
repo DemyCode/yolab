@@ -138,7 +138,7 @@ export function usageLabel(
 }
 
 export function budgetToBytes(gigabytes: string): number | null {
-  const n = Number(gigabytes.trim().replace(",", "."));
+  const n = Number(gigabytes.replace(",", "."));
   if (!Number.isFinite(n) || n <= 0) return null;
   return Math.round(n * GB);
 }
@@ -282,7 +282,7 @@ export function spaceToFit(sizeBytes: number): number {
 
 export type ServiceBanner =
   | { kind: "failed"; error: string }
-  | { kind: "over"; sizeBytes: number; budgetBytes: number }
+  | { kind: "over"; app: ProtectedApp; sizeBytes: number; budgetBytes: number }
   | { kind: "stale" }
   | null;
 
@@ -302,6 +302,7 @@ export function serviceBanner(
   ) {
     return {
       kind: "over",
+      app,
       sizeBytes: copies.size_bytes,
       budgetBytes: copies.budget_bytes,
     };

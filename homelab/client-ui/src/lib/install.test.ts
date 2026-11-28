@@ -7,7 +7,9 @@ import {
   installOrigin,
   installSource,
   keepsSourceAddress,
+  restoreModeFor,
   snapshotNamespace,
+  snapshotOf,
   stripInstanceId,
   seedForm,
   instanceNameFor,
@@ -128,6 +130,15 @@ describe("a copy's files folder", () => {
         { files_folder_existing: true, files_folder: "media2" },
       ),
     ).toEqual({ kind: "existing", from: "jellyfin-media", to: "media2" });
+  });
+
+  it("reads a folder with any number of slashes around it, and keeps the ones inside", () => {
+    expect(
+      filesFolderCopy(
+        { files_folder_existing: true, files_folder: "//media/films//" },
+        { files_folder_existing: true, files_folder: "/media/films/" },
+      ),
+    ).toEqual({ kind: "shared", from: "media/films", to: "media/films" });
   });
 
   it("does not apply to a service without a files folder", () => {
@@ -284,11 +295,6 @@ describe("installBlocker", () => {
     instanceName: "gitea",
     requiredMissing: false,
     folderProblem: null,
-    withData: false,
-    needsBackup: true,
-    snapshot: "",
-    snapshotsLoaded: true,
-    snapshotCount: 0,
   };
 
   it("lets a complete form through", () => {
@@ -314,55 +320,47 @@ describe("installBlocker", () => {
     );
   });
 
-  it("says so when a restore asked for data and there is no backup at all", () => {
+  it("names the missing name before the empty fields and the folder", () => {
+    expect(
+      installBlocker({
+        instanceName: "",
+        requiredMissing: true,
+        folderProblem: "Pick the files folder.",
+      }),
+    ).toBe("This service has no name to install under.");
+  });
+
+  it("names the empty fields before the folder", () => {
     expect(
       installBlocker({
         ...ok,
-        withData: true,
-        needsBackup: true,
-        snapshotCount: 0,
+        requiredMissing: true,
+        folderProblem: "Pick the files folder.",
       }),
-    ).toMatch(/no backup/i);
+    ).toBe("Fill in everything marked required.");
   });
+});
 
-  it("waits rather than complaining while the backups are still loading", () => {
+describe("the backup a restore comes from", () => {
+  it("is the snapshot the restore link names", () => {
     expect(
-      installBlocker({
-        ...ok,
-        withData: true,
-        needsBackup: true,
-        snapshotsLoaded: false,
-        snapshotCount: 0,
-      }),
-    ).toMatch(/pick the backup/i);
+      snapshotOf(installOrigin(params("restore=yolab-x&snapshot=s1"))),
+    ).toBe("s1");
   });
 
-  it("lets a restore through once a backup is picked", () => {
-    expect(
-      installBlocker({
-        ...ok,
-        withData: true,
-        needsBackup: true,
-        snapshot: "d1",
-        snapshotCount: 3,
-      }),
-    ).toBeNull();
+  it("is none for anything that is not a restore", () => {
+    expect(snapshotOf(installOrigin(params("from=gitea-ab12")))).toBe("");
+    expect(snapshotOf(installOrigin(params("")))).toBe("");
+  });
+});
+
+describe("how a backup's data comes back", () => {
+  it("goes into the running service when it replaces it", () => {
+    expect(restoreModeFor(true)).toBe("in-place");
   });
 
-  it("never asks a duplicate for a backup, even when copying its files", () => {
-    expect(
-      installBlocker({
-        ...ok,
-        withData: true,
-        needsBackup: false,
-        snapshot: "",
-        snapshotCount: 0,
-      }),
-    ).toBeNull();
-  });
-
-  it("does not ask for a backup when no data was asked for", () => {
-    expect(installBlocker({ ...ok, withData: false })).toBeNull();
+  it("goes into a new service otherwise", () => {
+    expect(restoreModeFor(false)).toBe("reinstall");
   });
 });
 
@@ -414,6 +412,26 @@ describe("seedForm", () => {
       generate,
     );
     expect(lengths).toEqual([24]);
+  });
+
+  it("leaves a field without a default out of the form", () => {
+    const seed = seedForm(
+      { properties: { site: { type: "string" } } },
+      null,
+      "fresh",
+      counter().generate,
+    );
+    expect(Object.keys(seed)).toEqual([]);
+  });
+
+  it("gives a restored service its address back unless told its source still runs", () => {
+    const seed = seedForm(
+      schema,
+      { subdomain: "old-files" },
+      "restore",
+      counter().generate,
+    );
+    expect(seed.subdomain).toBe("old-files");
   });
 
   const explorer: ConfigSchema = {
@@ -619,6 +637,10 @@ describe("where a restored backup goes", () => {
   it("finds nothing for a service that was removed", () => {
     expect(runningFromBackup("yolab-immich", installed)).toBeNull();
     expect(runningFromBackup(null, installed)).toBeNull();
+  });
+
+  it("finds nothing while the running services are not known yet", () => {
+    expect(runningFromBackup("yolab-gitea", undefined)).toBeNull();
   });
 
   it("offers to replace a running service first, and a new one as the other choice", () => {

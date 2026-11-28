@@ -18,10 +18,11 @@ export function installedByChart(
 }
 
 export function appLinks(app: AppInfo): AppLink[] {
+  if (!app.outputs) return [];
   const links: AppLink[] = [];
   const seen = new Set<string>();
 
-  for (const o of app.outputs ?? []) {
+  for (const o of app.outputs) {
     const url = o.format === "uri" ? webHref(o.value) : null;
     if (!url || seen.has(url)) continue;
     seen.add(url);
@@ -93,7 +94,7 @@ export function appAddress(app: AppInfo): string {
 export function appDisplayName(
   app: AppInfo,
   catalog: CatalogApp[],
-  installed: AppInfo[] = [],
+  installed: AppInfo[],
 ): string {
   const stem = instanceStem(app);
   if (stem !== app.app_id) return stem;
@@ -222,8 +223,7 @@ export function waitNote(
   now: number,
 ): string | null {
   if (state === "failed" || state === "stopped") {
-    if (!app.retry_at) return null;
-    const left = Date.parse(app.retry_at) - now;
+    const left = new Date(app.retry_at ?? NaN).getTime() - now;
     if (Number.isNaN(left)) return null;
     if (left <= 5_000) return "Trying to start it again now…";
     return left < 45_000
@@ -233,8 +233,7 @@ export function waitNote(
   if (state !== "starting" && state !== "copying" && state !== "removing") {
     return null;
   }
-  if (!app.since) return null;
-  const started = Date.parse(app.since);
+  const started = new Date(app.since ?? NaN).getTime();
   if (Number.isNaN(started)) return null;
   const waited = Math.max(0, now - started);
   if (state === "starting" && waited >= SLOW_START_MS) {

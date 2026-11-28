@@ -427,29 +427,35 @@ async fn a_heal_another_answering_machine_drives_is_not_started_over() {
 async fn a_heal_starts_only_on_what_the_owner_saw() {
     let (host, net) = broken_cluster();
     let (_d, record) = local();
-    let stale = HealRequest {
-        keep_machines: set(&["node1"]),
-        remove_machines: set(&["node2", "node3"]),
-    };
-    let err = start_heal(
-        &host,
-        &net,
-        &record,
-        "node1",
-        "fd00::1",
-        &stale,
-        5_000,
-        "ab12".into(),
-        NOW,
-    )
-    .await
-    .unwrap_err();
-    assert!(
-        err.to_string()
-            .contains("changed since the page was loaded"),
-        "{err}"
-    );
-    assert!(record.load().unwrap().is_none());
+    for (keep, remove) in [
+        (&["node1"][..], &["node2", "node3"][..]),
+        (&["node1", "node3"][..], &["node2", "node4"][..]),
+        (&["node1"][..], &["node2"][..]),
+    ] {
+        let stale = HealRequest {
+            keep_machines: set(keep),
+            remove_machines: set(remove),
+        };
+        let err = start_heal(
+            &host,
+            &net,
+            &record,
+            "node1",
+            "fd00::1",
+            &stale,
+            5_000,
+            "ab12".into(),
+            NOW,
+        )
+        .await
+        .unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("changed since the page was loaded"),
+            "{err}"
+        );
+        assert!(record.load().unwrap().is_none());
+    }
 
     let heal = started(&host, &net, &record).await;
     assert_eq!(heal.step, Step::Prepare);

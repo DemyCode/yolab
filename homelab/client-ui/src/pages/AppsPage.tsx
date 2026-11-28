@@ -32,7 +32,13 @@ import type { AppInfo, CatalogApp } from "@/types/apps";
 
 type Installed = "any" | "installed" | "not-installed";
 
-const FEATURED = "start-here";
+const [FEATURED, ...SHELVES] = COLLECTIONS;
+
+const ORDERS: { value: SortOrder; label: string }[] = [
+  { value: "popular", label: "Most popular" },
+  { value: "updated", label: "Recently updated" },
+  { value: "name", label: "A to Z" },
+];
 
 function catalogKey(app: CatalogApp): string {
   return `${app.repo}/${app.id}`;
@@ -87,7 +93,7 @@ export function AppsPage() {
   const [activeGroup, setActiveGroup] = useState<string | null>(null);
   const [source, setSource] = useState("any");
   const [installed, setInstalled] = useState<Installed>("any");
-  const [order, setOrder] = useState<SortOrder>("popular");
+  const [order, setOrder] = useState<SortOrder>(ORDERS[0].value);
 
   const catalog = useApi<CatalogApp[]>("catalog", "/api/apps/catalog");
   const apps = useApi<AppInfo[]>("apps", "/api/apps");
@@ -118,7 +124,6 @@ export function AppsPage() {
         const n = installedCounts.get(a.id) ?? 0;
         if (installed === "installed" && n === 0) return false;
         if (installed === "not-installed" && n > 0) return false;
-        if (!q) return true;
         return matchesSearch(
           `${a.name} ${a.id} ${taglineFor(a)} ${a.description}`,
           q,
@@ -159,7 +164,7 @@ export function AppsPage() {
   }, [matches, narrowed, activeGroup]);
 
   const featured = useMemo(
-    () => inCollection(all, FEATURED, statsMap),
+    () => inCollection(all, FEATURED.id, statsMap),
     [all, statsMap],
   );
 
@@ -239,11 +244,11 @@ export function AppsPage() {
           {!narrowed && featured.length > 0 && (
             <section className="mt-8 rounded-card bg-surface-2 p-4 sm:p-6">
               <h2 className="font-display text-xl font-semibold tracking-tight text-fg md:text-2xl">
-                {COLLECTIONS.find((c) => c.id === FEATURED)?.title}
+                {FEATURED.title}
               </h2>
               <p className="mt-1 text-sm text-fg-muted">
-                {COLLECTIONS.find((c) => c.id === FEATURED)?.blurb}. Pick one to
-                see what it needs, then install it in a minute.
+                {FEATURED.blurb}. Pick one to see what it needs, then install it
+                in a minute.
               </p>
               <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <AnimatedList items={featured} keyOf={catalogKey}>
@@ -260,7 +265,7 @@ export function AppsPage() {
           )}
 
           {!narrowed &&
-            COLLECTIONS.filter((c) => c.id !== FEATURED).map((c) => {
+            SHELVES.map((c) => {
               const row = inCollection(all, c.id, statsMap);
               if (row.length === 0) return null;
               return (
@@ -307,9 +312,11 @@ export function AppsPage() {
                   aria-label="Sort"
                   disabled={searching}
                 >
-                  <option value="popular">Most popular</option>
-                  <option value="updated">Recently updated</option>
-                  <option value="name">A to Z</option>
+                  {ORDERS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
                 </Select>
                 <Select
                   value={installed}

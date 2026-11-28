@@ -6,8 +6,8 @@ export function formatBytes(bytes: number, digits = 1): string {
     Math.floor(Math.log(bytes) / Math.log(1000)),
   );
   const value = bytes / Math.pow(1000, i);
-  const shown =
-    i === 0 || value >= 100 ? Math.round(value) : Number(value.toFixed(digits));
+  const whole = i === 0 || Math.floor(Math.log10(value)) >= 2;
+  const shown = whole ? Math.round(value) : Number(value.toFixed(digits));
   return `${shown} ${units[i]}`;
 }
 

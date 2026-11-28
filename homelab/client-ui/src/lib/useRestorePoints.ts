@@ -41,9 +41,6 @@ export function useRestorePoints(namespace: string | null) {
     };
   }, [namespace]);
 
-  const fresh = namespace !== null && loaded?.namespace === namespace;
-  return {
-    points: fresh ? loaded.points : null,
-    error: fresh ? loaded.error : null,
-  };
+  const current = loaded && loaded.namespace === namespace ? loaded : null;
+  return { points: current?.points ?? null, error: current?.error ?? null };
 }

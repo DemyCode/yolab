@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { AppsPage } from "./AppsPage";
+import { buttonClass } from "@/components/ui/button-variants";
 import { fakeServer, never } from "@/test/server";
 import { renderAt } from "@/test/render";
 import { appInfo, catalogApp } from "@/test/fixtures";
@@ -186,5 +187,180 @@ describe("AppsPage", () => {
     await waitFor(() =>
       expect(server.sent("GET", "/api/apps/catalog")).toHaveLength(2),
     );
+  });
+});
+
+const shelf = (title: string | RegExp) =>
+  screen.getByRole("heading", { name: title }).closest("section")!;
+
+const allServices = () => shelf(/^(All services|Results for)/);
+
+const featuredNames = () =>
+  [...shelf("Start here").querySelectorAll("a span.truncate")].map(
+    (s) => s.textContent,
+  );
+
+const chip = (name: string) =>
+  screen.getByRole("button", { name: new RegExp(`^${name}`) });
+
+const CHIP =
+  "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm transition-colors";
+const IDLE = "border-border-strong bg-surface text-fg-muted hover:text-fg";
+const COUNT = "font-mono text-xs tabular-nums";
+
+function animated() {
+  const proto = Element.prototype as unknown as Record<string, unknown>;
+  proto.animate = () => ({ onfinish: null, cancel: () => {} });
+  onTestFinished(() => {
+    delete proto.animate;
+  });
+}
+
+describe("AppsPage, the store front", () => {
+  it("puts the most popular featured services first, with their installs", async () => {
+    serve();
+    renderAt(<AppsPage />);
+    await waitFor(() =>
+      expect(featuredNames()).toEqual(["Jellyfin", "Immich"]),
+    );
+    expect(section("Start here").getByText("2 installed")).toBeTruthy();
+  });
+
+  it("hides the featured shelf when nothing is featured", async () => {
+    serve({ "GET /api/apps/catalog": catalog.slice(2) });
+    renderAt(<AppsPage />);
+    await screen.findByRole("heading", { name: "All services" });
+    expect(screen.queryByRole("heading", { name: "Start here" })).toBeNull();
+  });
+
+  it("lists every service once under its group, and skips empty collections", async () => {
+    serve();
+    renderAt(<AppsPage />);
+    await screen.findByRole("heading", { name: "Start here" });
+    expect(names(allServices())).toEqual([
+      "Immich",
+      "Jellyfin",
+      "Mine",
+      "Other",
+      "Yak",
+      "Zeta jelly",
+    ]);
+    expect(
+      screen.queryByRole("heading", { name: "For the family" }),
+    ).toBeNull();
+    expect(allServices().className).toBe("mt-12");
+  });
+
+  it("links to adding a service from a backup as a small secondary button", async () => {
+    serve();
+    renderAt(<AppsPage />);
+    await screen.findByRole("heading", { name: "Start here" });
+    expect(
+      screen.getByRole("link", { name: /Add from backup/ }).className,
+    ).toBe(buttonClass({ variant: "secondary", size: "sm" }));
+  });
+});
+
+describe("AppsPage, the chips", () => {
+  it("offers a chip only for groups that have services", async () => {
+    serve();
+    renderAt(<AppsPage />);
+    await screen.findByRole("heading", { name: "Start here" });
+    expect(
+      [...document.querySelectorAll("button[aria-pressed]")].map(
+        (b) => b.textContent,
+      ),
+    ).toEqual(["Everything6", "Photos1", "Films & TV1", "Tools4"]);
+  });
+
+  it("fills in the chosen chip and its count, and leaves the others outlined", async () => {
+    serve();
+    renderAt(<AppsPage />);
+    await screen.findByRole("heading", { name: "Start here" });
+    const everything = chip("Everything");
+    const films = chip("Films & TV");
+    const photos = chip("Photos");
+    const active = `${CHIP} border-fg bg-fg text-bg`;
+    const idle = `${CHIP} ${IDLE}`;
+    expect(everything.className).toBe(active);
+    expect(everything.querySelector("span")!.className).toBe(
+      `${COUNT} text-bg/70`,
+    );
+    expect(films.className).toBe(idle);
+    expect(photos.querySelector("span")!.className).toBe(
+      `${COUNT} text-fg-subtle`,
+    );
+    fireEvent.click(films);
+    expect(everything.getAttribute("aria-pressed")).toBe("false");
+    expect(everything.className).toBe(idle);
+    expect(everything.querySelector("span")!.className).toBe(
+      `${COUNT} text-fg-subtle`,
+    );
+    expect(films.className).toBe(active);
+    expect(photos.querySelector("span")!.className).toBe(
+      `${COUNT} text-fg-subtle`,
+    );
+  });
+});
+
+describe("AppsPage, filtering and sorting", () => {
+  it("offers every order, starting with the most popular", async () => {
+    serve();
+    renderAt(<AppsPage />);
+    await screen.findByRole("heading", { name: "Start here" });
+    const sort = screen.getByLabelText("Sort") as HTMLSelectElement;
+    expect([...sort.options].map((o) => [o.value, o.textContent])).toEqual([
+      ["popular", "Most popular"],
+      ["updated", "Recently updated"],
+      ["name", "A to Z"],
+    ]);
+    expect(sort.value).toBe("popular");
+  });
+
+  it("sorts a filtered list by popularity until asked for another order", async () => {
+    serve();
+    renderAt(<AppsPage />);
+    await screen.findByRole("heading", { name: "Start here" });
+    fireEvent.change(screen.getByLabelText("Source"), {
+      target: { value: "official" },
+    });
+    await waitFor(() =>
+      expect(names()).toEqual(["Jellyfin", "Immich", "Yak", "Zeta jelly"]),
+    );
+    expect(allServices().className).toBe("mt-6");
+    fireEvent.change(screen.getByLabelText("Sort"), {
+      target: { value: "name" },
+    });
+    expect(names()).toEqual(["Immich", "Jellyfin", "Yak", "Zeta jelly"]);
+  });
+
+  it("lists exactly the services not installed yet", async () => {
+    serve();
+    renderAt(<AppsPage />);
+    await screen.findByRole("heading", { name: "Start here" });
+    fireEvent.change(screen.getByLabelText("Installed or not"), {
+      target: { value: "not-installed" },
+    });
+    await waitFor(() =>
+      expect(names()).toEqual([
+        "Jellyfin",
+        "Mine",
+        "Other",
+        "Yak",
+        "Zeta jelly",
+      ]),
+    );
+  });
+
+  it("fades out the services a narrower search leaves behind", async () => {
+    animated();
+    serve();
+    renderAt(<AppsPage />);
+    await screen.findByRole("heading", { name: "Start here" });
+    fireEvent.change(search(), { target: { value: "e" } });
+    fireEvent.change(search(), { target: { value: "jel" } });
+    const leaving = document.querySelectorAll("[data-leaving] span.truncate");
+    const gone = Array.from(leaving, (s) => s.textContent).sort();
+    expect(gone).toEqual(["Mine", "Other"]);
   });
 });

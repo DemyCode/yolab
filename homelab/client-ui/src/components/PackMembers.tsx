@@ -20,6 +20,7 @@ export function PackMembers({ members }: { members: CatalogApp[] }) {
         const repo = githubUrl(m);
         const home = webHref(m.home);
         const website = home && home !== repo ? home : null;
+        const stars = m.stars ?? 0;
         return (
           <div
             key={`${m.repo}/${m.id}`}
@@ -50,11 +51,11 @@ export function PackMembers({ members }: { members: CatalogApp[] }) {
                   title={`${m.github} on GitHub`}
                 >
                   <GitHubMark className="h-3.5 w-3.5" />
-                  {m.stars !== null && m.stars > 0 ? (
+                  {stars > 0 ? (
                     <>
                       <Star className="h-3 w-3" aria-hidden />
                       <span className="font-mono tabular-nums text-fg">
-                        {formatCount(m.stars)}
+                        {formatCount(stars)}
                       </span>
                     </>
                   ) : (

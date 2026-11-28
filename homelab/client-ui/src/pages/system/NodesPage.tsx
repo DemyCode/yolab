@@ -15,16 +15,15 @@ import { AnimatedList, RollingNumber, Swap } from "@/components/motion";
 
 export function NodesPage() {
   const nodesRes = useApi<NodeInfo[]>("nodes", "/api/nodes");
-  const links = useApi<NodeLink[]>("node-links", "/api/nodes/links").data ?? [];
-  const paths =
-    useApi<PathStatus[]>("mesh-paths", "/api/mesh/paths").data ?? [];
+  const links = useApi<NodeLink[]>("node-links", "/api/nodes/links").data;
+  const paths = useApi<PathStatus[]>("mesh-paths", "/api/mesh/paths").data;
   const stale = nodesRes.stale;
   const nodes = nodesRes.data ?? (stale ? [] : null);
 
   const urlFor = (name: string) =>
-    links.find((l) => l.name === name)?.url ?? null;
+    links?.find((l) => l.name === name)?.url ?? null;
 
-  const pathFor = (ip: string) => paths.find((p) => p.node === ip) ?? null;
+  const pathFor = (ip: string) => paths?.find((p) => p.node === ip) ?? null;
 
   return (
     <div className="space-y-6 max-w-3xl">
@@ -90,6 +89,7 @@ export function NodesPage() {
                       const path = pathFor(n.ip);
                       const hardware = hardwareLabel(n.hardware);
                       const hardwareMore = hardwareDetail(n.hardware);
+                      const accelerator = n.hardware?.accelerator;
                       return (
                         <>
                           <td className="py-3 pr-4 font-medium text-fg whitespace-nowrap">
@@ -111,7 +111,7 @@ export function NodesPage() {
                               <div className="flex flex-col gap-0.5">
                                 <Badge
                                   variant={
-                                    n.hardware?.accelerator === "cpu"
+                                    accelerator === "cpu"
                                       ? "neutral"
                                       : "success"
                                   }

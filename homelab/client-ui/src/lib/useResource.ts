@@ -50,35 +50,31 @@ export function useResource<T>(
     fetcherRef.current = fetcher;
   });
 
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
+  const live = useRef({});
 
   const load = useCallback(
     async (fresh: boolean) => {
       if (!key) return;
+      const token = live.current;
+      const current = () => live.current === token && shownKey.current === key;
       try {
         const run = () => fetcherRef.current();
         const next = await (fresh
           ? startFresh(key, run)
           : joinOrStart(key, run));
-        if (!alive.current || shownKey.current !== key) return;
+        if (!current()) return;
         if (persist) remember(key, next, Date.now());
         setData(next);
         setStale(false);
         setError(null);
       } catch (e) {
-        if (!alive.current) return;
+        if (!current()) return;
         if (!(e instanceof ApiError && e.isUnauthorized)) {
           setStale(true);
           setError(e instanceof Error ? e.message : "Something went wrong");
         }
       } finally {
-        if (alive.current) setLoading(false);
+        if (current()) setLoading(false);
       }
     },
     [key, persist],
@@ -89,7 +85,10 @@ export function useResource<T>(
 
   useEffect(() => {
     void poll();
-    if (!pollMs) return;
+    const drop = () => {
+      live.current = {};
+    };
+    if (!pollMs) return drop;
     const id = setInterval(() => {
       if (document.visibilityState === "visible") void poll();
     }, pollMs);
@@ -98,18 +97,21 @@ export function useResource<T>(
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
+      drop();
       clearInterval(id);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [poll, pollMs]);
 
-  const mutate = useCallback((updater: T | ((prev: T | undefined) => T)) => {
-    setData((prev) =>
-      typeof updater === "function"
-        ? (updater as (p: T | undefined) => T)(prev)
-        : updater,
-    );
-  }, []);
+  const [mutate] = useState(
+    () => (updater: T | ((prev: T | undefined) => T)) => {
+      setData((prev) =>
+        typeof updater === "function"
+          ? (updater as (p: T | undefined) => T)(prev)
+          : updater,
+      );
+    },
+  );
 
   return {
     data,

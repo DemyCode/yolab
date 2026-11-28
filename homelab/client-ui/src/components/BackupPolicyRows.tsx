@@ -95,7 +95,7 @@ export function SpaceRow({
   action?: ReactNode;
 }) {
   const [draft, setDraft] = useState(bytesToBudget(bytes));
-  const wanted = budgetToBytes(draft);
+  const wanted = budgetToBytes(draft) ?? bytes;
 
   return (
     <Row label={label} detail={detail}>
@@ -113,9 +113,9 @@ export function SpaceRow({
         <Button
           variant="secondary"
           size="sm"
-          onClick={() => wanted !== null && onSave(wanted)}
+          onClick={() => onSave(wanted)}
           loading={busy}
-          disabled={wanted === null || wanted === bytes}
+          disabled={wanted === bytes}
         >
           Save
         </Button>

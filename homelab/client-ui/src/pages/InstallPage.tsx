@@ -32,8 +32,10 @@ import {
   seedForm,
   snapshotNamespace,
   instanceNameFor,
+  restoreModeFor,
   restoreTargets,
   runningFromBackup,
+  snapshotOf,
   type RestoreTarget,
 } from "@/lib/install";
 import { AppIconTile } from "@/components/AppIcon";
@@ -41,7 +43,12 @@ import { RestoreData } from "@/components/RestoreData";
 import { NO_CHOICES, choicesFor, type RestoreChoices } from "@/lib/restore";
 import { useRestorePlan } from "@/lib/useRestorePlan";
 import { useRestorePoints } from "@/lib/useRestorePoints";
-import { configSchemaOf, generatedFields, uiSchemaFor } from "@/lib/schema";
+import {
+  configSchemaOf,
+  generatedFields,
+  uiSchemaFor,
+  type SchemaProp,
+} from "@/lib/schema";
 import { activeTreeFolders, folderProblem } from "@/lib/treeFolder";
 import { taglineFor } from "@/catalog/meta";
 import { AppComments, HeartButton } from "@/components/StoreCommunity";
@@ -78,7 +85,7 @@ export function InstallPage() {
   const statsMap = useMemo(() => statsById(stats.data), [stats.data]);
 
   const catalogApps = catalog.data ?? [];
-  const installedApps = apps.data ?? [];
+  const installedApps = apps.data;
   const cached = catalogApps.find((a) => a.id === appId);
 
   const [fresh, setFresh] = useState<CatalogApp | null>(null);
@@ -131,23 +138,17 @@ export function InstallPage() {
   const [sourceDef, setSourceDef] = useState<AppDefinition | null>(null);
   const [copyData, setCopyData] = useState(copiesDataByDefault(origin.mode));
   const backupNamespace = snapshotNamespace(origin);
-  const { points: snapshots } = useRestorePoints(
-    backupNamespace && copyData ? backupNamespace : null,
-  );
-  const snapshot = origin.mode === "restore" ? origin.snapshot : "";
+  const { points: snapshots } = useRestorePoints(backupNamespace);
+  const snapshot = snapshotOf(origin);
   const snapshotTime =
     snapshots?.find((s) => s.snapshot_id === snapshot)?.time ?? null;
   const running = runningFromBackup(backupNamespace, installedApps);
-  const [target, setTarget] = useState<RestoreTarget | null>(null);
-  const where = target ?? restoreTargets(running)[0];
-  const replacing =
-    origin.mode === "restore" && running !== null && where === "replace";
+  const [target, setTarget] = useState<RestoreTarget>("replace");
+  const replacing = running !== null && target === "replace";
+  const restoreMode = restoreModeFor(replacing);
   const waitingForApps = origin.mode === "restore" && !apps.data && !apps.error;
   const [picked, setPicked] = useState<RestoreChoices>(NO_CHOICES);
-  const restorePlan = useRestorePlan(
-    origin.mode === "restore" ? origin.namespace : null,
-    snapshot,
-  );
+  const restorePlan = useRestorePlan(backupNamespace, snapshot);
 
   const [sourceError, setSourceError] = useState<string | null>(null);
   useEffect(() => {
@@ -206,7 +207,8 @@ export function InstallPage() {
   const [error, setError] = useState<string | null>(null);
   const [started, setStarted] = useState<string | null>(null);
 
-  const installedOfThisApp = installedApps.filter((a) => a.app_id === appId);
+  const installedOfThisApp =
+    installedApps?.filter((a) => a.app_id === appId) ?? [];
   const instanceName = instanceNameFor(origin.mode, appId, sourceDef);
 
   const rjsfSchema = useMemo(
@@ -223,7 +225,7 @@ export function InstallPage() {
   const seeded = useRef<string | null>(null);
   useEffect(() => {
     if (!schema.properties || waitingForApps) return;
-    const key = `${appId}|${sourceDef ? "source" : "new"}|${running ?? ""}`;
+    const key = JSON.stringify([appId, sourceDef, running]);
     if (seeded.current === key) return;
     seeded.current = key;
     const seed = seedForm(
@@ -237,13 +239,10 @@ export function InstallPage() {
   }, [appId, schema, sourceDef, origin.mode, waitingForApps, running]);
 
   const values = formData;
-  const filesCopy =
-    origin.mode === "duplicate"
-      ? filesFolderCopy(
-          sourceDef ? (sourceDef.config as Record<string, unknown>) : null,
-          values,
-        )
-      : null;
+  const filesCopy = filesFolderCopy(
+    sourceDef ? (sourceDef.config as Record<string, unknown>) : null,
+    values,
+  );
 
   const generatedSecrets = useMemo(() => generatedFields(schema), [schema]);
 
@@ -273,11 +272,6 @@ export function InstallPage() {
     instanceName,
     requiredMissing: [...required].some((n) => !String(values[n] ?? "").trim()),
     folderProblem: folderBlock,
-    withData: copyData,
-    needsBackup: origin.mode === "restore",
-    snapshot,
-    snapshotsLoaded: true,
-    snapshotCount: snapshot ? 1 : 0,
   });
   const blocker = sourceError
     ? sourceError
@@ -294,9 +288,9 @@ export function InstallPage() {
     if (replacing) {
       try {
         await api.post("/api/backups/restore", {
-          namespace: origin.namespace,
+          namespace: backupNamespace,
           snapshot_id: snapshot,
-          choices: choicesFor(restorePlan.plan!, "in-place", picked),
+          choices: choicesFor(restorePlan.plan!, restoreMode, picked),
         });
         navigate(`/app/${running}`);
       } catch (e) {
@@ -306,10 +300,11 @@ export function InstallPage() {
       return;
     }
 
+    const fields: Record<string, SchemaProp> = schema.properties ?? {};
     const payload = Object.fromEntries(
       Object.entries(values).filter(([name, v]) => {
         if (v !== "") return true;
-        return schema.properties?.[name]?.default !== undefined;
+        return fields[name]?.default !== undefined;
       }),
     );
 
@@ -338,8 +333,8 @@ export function InstallPage() {
           source: installSource(
             origin,
             copyData,
-            origin.mode === "restore" && restorePlan.plan
-              ? choicesFor(restorePlan.plan, "reinstall", picked)
+            restorePlan.plan
+              ? choicesFor(restorePlan.plan, restoreMode, picked)
               : undefined,
           ),
         },
@@ -684,7 +679,7 @@ export function InstallPage() {
 
       {notice && <div className="mt-6">{notice}</div>}
 
-      {origin.mode === "restore" && running && (
+      {running && (
         <Section title="Where it goes">
           {restoreTargets(running).map((t) => (
             <label
@@ -694,7 +689,7 @@ export function InstallPage() {
               <input
                 type="radio"
                 name="restore-target"
-                checked={where === t}
+                checked={target === t}
                 onChange={() => setTarget(t)}
                 className="mt-1 accent-primary"
               />
@@ -723,12 +718,9 @@ export function InstallPage() {
               schema={rjsfSchema}
               uiSchema={rjsfUiSchema}
               formData={formData}
-              formContext={{ formData }}
               validator={validator}
               widgets={widgets}
               templates={templates}
-              liveValidate={false}
-              showErrorList={false}
               onChange={(e) =>
                 setFormData(e.formData as Record<string, unknown>)
               }

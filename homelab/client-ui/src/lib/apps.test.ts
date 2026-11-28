@@ -6,6 +6,8 @@ import {
   appLabel,
   appStateLabel,
   appDisplayName,
+  appAddress,
+  instanceStem,
   installedByChart,
   newerVersion,
   availableActions,
@@ -634,9 +636,9 @@ describe("apps edge cases", () => {
     });
   });
 
-  it("a lone app is named after its catalog entry without a list of installs", () => {
+  it("a lone app is named after its catalog entry with an empty list of installs", () => {
     const catalog = [{ id: "gitea", name: "Gitea" }] as CatalogApp[];
-    expect(appDisplayName(app(), catalog)).toBe("Gitea");
+    expect(appDisplayName(app(), catalog, [])).toBe("Gitea");
   });
 
   it("a copy without an address or instance id still gets a suffix", () => {
@@ -683,5 +685,195 @@ describe("apps edge cases", () => {
       podsByMember(pods).map((g) => g.member);
     expect(members([p("a", "x"), p("b", null)])).toEqual([null, "x"]);
     expect(members([p("b", null), p("a", "x")])).toEqual([null, "x"]);
+  });
+});
+
+describe("apps boundaries", () => {
+  const now = Date.parse("2026-10-01T10:00:00Z");
+  const ago = (ms: number) => new Date(now - ms).toISOString();
+  const ahead = (ms: number) => new Date(now + ms).toISOString();
+
+  it("makes no link of a text output that happens to hold an address", () => {
+    expect(
+      appLinks(app({ outputs: [out("note", "https://a.example", "text")] })),
+    ).toEqual([]);
+  });
+
+  it("falls back to the plain label when a stopped app gives only blank space as its reason", () => {
+    const stopped = app({ status: "stopped", reason: "  " });
+    expect(appLabel(stopped, "stopped")).toBe("Stopped working");
+  });
+
+  it("copes with an app that reports no detail at all", () => {
+    expect(appLabel(app({ detail: undefined }), "starting")).toBe(
+      "Starting up…",
+    );
+  });
+
+  it("has no address when the app has no settings or a subdomain that is not text", () => {
+    expect(appAddress(app({ config: undefined }))).toBe("");
+    expect(appAddress(app({ config: {} }))).toBe("");
+    expect(appAddress(app({ config: { subdomain: 5 } }))).toBe("");
+    expect(appAddress(app({ config: { subdomain: "git" } }))).toBe("git");
+  });
+
+  it("tells copies of an app without settings apart by their id", () => {
+    const a = app({
+      instance_name: "gitea-ab23",
+      instance_id: "ab23",
+      config: undefined,
+    });
+    const b = app({ instance_name: "gitea-cd34", instance_id: "cd34" });
+    expect(appDisplayName(a, [], [a, b])).toBe("gitea (ab23)");
+  });
+
+  it("keeps the whole name when it does not end in the instance id", () => {
+    expect(
+      instanceStem(app({ instance_name: "gitea", instance_id: "ab" })),
+    ).toBe("gitea");
+    expect(
+      instanceStem(app({ instance_name: "gitea-", instance_id: "" })),
+    ).toBe("gitea-");
+    expect(
+      instanceStem(app({ instance_name: "gitea-ab", instance_id: "ab" })),
+    ).toBe("gitea");
+  });
+
+  it("offers each state exactly its own actions", () => {
+    const sorted = (state: Parameters<typeof availableActions>[0]) =>
+      [...availableActions(state, false)].sort();
+    expect(sorted("starting")).toEqual([
+      "duplicate",
+      "remove",
+      "restore",
+      "settings",
+      "update",
+    ]);
+    expect(sorted("copying")).toEqual([
+      "duplicate",
+      "remove",
+      "restore",
+      "settings",
+    ]);
+    expect(sorted("stopped")).toEqual([
+      "duplicate",
+      "remove",
+      "restore",
+      "settings",
+      "update",
+    ]);
+    expect(sorted("ready")).toEqual([
+      "backup",
+      "duplicate",
+      "remove",
+      "restore",
+      "settings",
+      "update",
+    ]);
+  });
+
+  it("words every status in plain language", () => {
+    expect(appStatus("failed")).toEqual({
+      tone: "error",
+      label: "Failed installation",
+    });
+    expect(appStatus("stopped")).toEqual({
+      tone: "warn",
+      label: "Stopped working",
+    });
+    expect(appStatus("stopped", "  ")).toEqual({
+      tone: "warn",
+      label: "Stopped working",
+    });
+    expect(appStatus("starting")).toEqual({
+      tone: "busy",
+      label: "Starting up",
+    });
+    expect(appStatus("ready")).toEqual({ tone: "live", label: "Running" });
+  });
+
+  it("still shows a restore that finished exactly as long ago as it is shown", () => {
+    const r: RestoreRecord = {
+      id: "r",
+      namespace: "ns",
+      started_at: "2026-10-01T09:00:00Z",
+      finished_at: new Date(now - RESTORE_DONE_SHOWN_MS).toISOString(),
+      state: "succeeded",
+    };
+    expect(latestRestore([r], "ns", now)?.id).toBe("r");
+  });
+
+  it("says it is trying again when the next try is exactly five seconds away", () => {
+    const a = app({ status: "stopped", retry_at: ahead(5_000) });
+    expect(waitNote(a, "stopped", now)).toBe("Trying to start it again now…");
+  });
+
+  it("counts the next try in minutes from exactly forty-five seconds away", () => {
+    const a = app({ status: "stopped", retry_at: ahead(45_000) });
+    expect(waitNote(a, "stopped", now)).toBe("Next try in about a minute.");
+  });
+
+  it("says nothing of a next try that has no time set", () => {
+    expect(
+      waitNote(app({ status: "failed", retry_at: null }), "failed", now),
+    ).toBeNull();
+    expect(
+      waitNote(app({ status: "stopped", retry_at: undefined }), "stopped", now),
+    ).toBeNull();
+  });
+
+  it("says nothing of a start that has no time set", () => {
+    expect(
+      waitNote(app({ status: "starting", since: null }), "starting", now),
+    ).toBeNull();
+    expect(
+      waitNote(app({ status: "copying", since: undefined }), "copying", now),
+    ).toBeNull();
+  });
+
+  it("calls a start slow from exactly the slow-start mark", () => {
+    const a = app({ status: "starting", since: ago(SLOW_START_MS) });
+    expect(waitNote(a, "starting", now)).toMatch(
+      /^It has been 10 minutes, longer than usual/,
+    );
+  });
+
+  it("counts a start in minutes from exactly forty-five seconds", () => {
+    const a = app({ status: "starting", since: ago(45_000) });
+    expect(waitNote(a, "starting", now)).toBe("Started a minute ago.");
+    const b = app({ status: "starting", since: ago(44_999) });
+    expect(waitNote(b, "starting", now)).toBe("Started a few seconds ago.");
+  });
+
+  it("finds no problem in a ready pod even with a part still waiting", () => {
+    expect(
+      podProblem({
+        name: "p",
+        phase: "Running",
+        ready: true,
+        containers: [
+          {
+            name: "app",
+            init: false,
+            ready: false,
+            state: "ImagePullBackOff",
+            restarts: 0,
+          },
+        ],
+      }),
+    ).toBeNull();
+  });
+
+  it("puts ungrouped pods before a member whose name sorts before null", () => {
+    const p = (name: string, member: string | null) => ({
+      name,
+      member,
+      phase: "Running",
+      ready: true,
+    });
+    const members = (pods: ReturnType<typeof p>[]) =>
+      podsByMember(pods).map((g) => g.member);
+    expect(members([p("a", "alpha"), p("b", null)])).toEqual([null, "alpha"]);
+    expect(members([p("b", null), p("a", "alpha")])).toEqual([null, "alpha"]);
   });
 });

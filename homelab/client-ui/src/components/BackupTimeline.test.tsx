@@ -15,8 +15,8 @@ interface Plot {
   setSize: ReturnType<typeof vi.fn>;
   setSelect: ReturnType<typeof vi.fn>;
   destroy: ReturnType<typeof vi.fn>;
-  valToPos: (v: number) => number;
-  posToVal: (p: number) => number;
+  valToPos: (v: number, axis?: string, canvas?: boolean) => number;
+  posToVal: (p: number, axis?: string) => number;
 }
 
 const plots: Plot[] = [];
@@ -53,6 +53,7 @@ vi.mock("uplot", () => ({
 
 let resized: (() => void) | null = null;
 const disconnect = vi.fn();
+const observe = vi.fn();
 
 beforeEach(() => {
   plots.length = 0;
@@ -63,7 +64,7 @@ beforeEach(() => {
       constructor(cb: () => void) {
         resized = cb;
       }
-      observe() {}
+      observe = observe;
       disconnect = disconnect;
     },
   );
@@ -265,5 +266,189 @@ describe("BackupTimeline", () => {
     unmount();
     expect(disconnect).toHaveBeenCalled();
     expect(p.destroy).toHaveBeenCalled();
+  });
+});
+
+const selectOf = (label: string) =>
+  screen.getByLabelText(label) as HTMLSelectElement;
+
+const optionsOf = (label: string) =>
+  [...selectOf(label).options].map((o) => [o.value, o.textContent]);
+
+type Splits = (u: uPlot, axis: number, lo: number, hi: number) => number[];
+
+const drawOn = (p: Plot) =>
+  (p.opts.hooks!.draw![0] as (u: uPlot) => void)(p as unknown as uPlot);
+
+const dragOn = (p: Plot) =>
+  (p.opts.hooks!.setSelect![0] as (u: uPlot) => void)(p as unknown as uPlot);
+
+function theme(values: Record<string, string>) {
+  vi.stubGlobal("getComputedStyle", () => ({
+    getPropertyValue: (name: string) => values[name] ?? "",
+  }));
+}
+
+describe("BackupTimeline, what it offers", () => {
+  it("offers every frame and both scales, starting on every copy, recent days wider", () => {
+    timeline();
+    expect(optionsOf("Time shown")).toEqual([
+      ["all", "All copies"],
+      ["week", "Last 7 days"],
+      ["month", "Last 30 days"],
+      ["year", "Last year"],
+    ]);
+    expect(optionsOf("How time is drawn")).toEqual([
+      ["even", "Recent days wider"],
+      ["true", "Real time"],
+    ]);
+    expect(selectOf("Time shown").value).toBe("all");
+  });
+
+  it("shows the chosen frame", () => {
+    timeline();
+    fireEvent.change(screen.getByLabelText("Time shown"), {
+      target: { value: "week" },
+    });
+    expect(selectOf("Time shown").value).toBe("week");
+    expect(
+      (last().opts.scales!.x!.range as unknown as () => number[])(),
+    ).toEqual([1 / 1.3, 24 * 7 * 1.3]);
+  });
+
+  it("keeps the chart as drawn when the frame already shown is chosen", () => {
+    timeline();
+    fireEvent.change(selectOf("Time shown"), { target: { value: "all" } });
+    expect(plots).toHaveLength(1);
+  });
+
+  it("plots copies by age even when they arrive out of order", () => {
+    timeline({
+      points: [point("old", 200), point("new", 1), point("mid", 24)],
+    });
+    expect(last().data[0]).toEqual([1, 24, 200]);
+  });
+});
+
+describe("BackupTimeline, how it is drawn", () => {
+  it("keeps the chart to the copies: no legend, no y cursor, a sideways drag only", () => {
+    timeline();
+    const { opts } = last();
+    expect(opts.legend).toEqual({ show: false });
+    expect(opts.cursor).toEqual({
+      y: false,
+      points: { show: false },
+      drag: { x: true, y: false, setScale: false },
+    });
+    expect(opts.scales!.x!.time).toBe(false);
+    expect(opts.axes![1]).toEqual({ show: false });
+  });
+
+  it("colours the axis and the copies from the theme, trimmed", () => {
+    theme({
+      "--fg": " #f00 ",
+      "--fg-subtle": " #0f0 ",
+      "--border": " #00f ",
+      "--primary": " #123 ",
+    });
+    timeline({ selected: "mid" });
+    const p = last();
+    const axis = p.opts.axes![0];
+    expect(axis.stroke).toBe("#0f0");
+    expect(axis.grid).toEqual({ stroke: "#00f", width: 1 });
+    expect(axis.ticks).toEqual({ stroke: "#00f", width: 1 });
+    expect(p.opts.series![1].points).toEqual({
+      show: true,
+      size: 9,
+      fill: "#0f0",
+      stroke: "#0f0",
+    });
+    drawOn(p);
+    expect(p.ctx.fillStyle).toBe("#123");
+    expect(p.ctx.strokeStyle).toBe("#f00");
+  });
+
+  it("falls back to its own colours without a theme", () => {
+    theme({});
+    timeline({ selected: "mid" });
+    const p = last();
+    const axis = p.opts.axes![0];
+    expect(axis.stroke).toBe("#888");
+    expect(axis.grid).toEqual({ stroke: "#ddd", width: 1 });
+    expect(p.opts.series![1].points).toEqual({
+      show: true,
+      size: 9,
+      fill: "#888",
+      stroke: "#888",
+    });
+    drawOn(p);
+    expect(p.ctx.strokeStyle).toBe("#111");
+    expect(p.ctx.fillStyle).toBe("#4f46e5");
+  });
+
+  it("rings the chosen copy in canvas pixels, scaled for the screen", () => {
+    vi.stubGlobal("devicePixelRatio", 2);
+    timeline({ selected: "mid" });
+    const p = last();
+    const toPos = vi.spyOn(p, "valToPos");
+    drawOn(p);
+    expect(toPos).toHaveBeenCalledWith(24, "x", true);
+    expect(toPos).toHaveBeenCalledWith(1, "y", true);
+    expect(p.ctx.save).toHaveBeenCalled();
+    expect(p.ctx.beginPath).toHaveBeenCalled();
+    expect(p.ctx.arc).toHaveBeenCalledWith(240, 10, 18, 0, 2 * Math.PI);
+    expect(p.ctx.fill).toHaveBeenCalled();
+    expect(p.ctx.lineWidth).toBe(6);
+    expect(p.ctx.globalAlpha).toBe(0.25);
+    expect(p.ctx.stroke).toHaveBeenCalled();
+    expect(p.ctx.restore).toHaveBeenCalled();
+  });
+
+  it("spaces the labels by where they fall on the x axis", () => {
+    timeline();
+    const p = last();
+    const toPos = vi.spyOn(p, "valToPos");
+    const splits = p.opts.axes![0].splits as Splits;
+    splits(p as unknown as uPlot, 0, 1, 1000);
+    expect(toPos).toHaveBeenCalledWith(expect.any(Number), "x");
+  });
+});
+
+describe("BackupTimeline, dragging and clicking", () => {
+  it("a drag of four pixels already zooms, read on the x axis", () => {
+    timeline();
+    const p = last();
+    const toVal = vi.spyOn(p, "posToVal");
+    p.select = { left: 10, width: 4 };
+    act(() => dragOn(p));
+    expect(toVal).toHaveBeenCalledWith(10, "x");
+    expect(toVal).toHaveBeenCalledWith(14, "x");
+    expect(plots).toHaveLength(2);
+  });
+
+  it("the click that ends a drag picks no copy", () => {
+    const { onSelect } = timeline();
+    const p = last();
+    p.select = { left: 10, width: 300 };
+    p.cursor.idx = 0;
+    act(() => {
+      dragOn(p);
+      p.over.dispatchEvent(new MouseEvent("click"));
+    });
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("watches its own box for size changes", () => {
+    const { container } = timeline();
+    expect(observe).toHaveBeenCalledWith(container.querySelector("div.w-full"));
+  });
+
+  it("stops listening for clicks once it is gone", () => {
+    const { onSelect, unmount } = timeline();
+    const p = last();
+    p.cursor.idx = 2;
+    unmount();
+    p.over.dispatchEvent(new MouseEvent("click"));
+    expect(onSelect).not.toHaveBeenCalled();
   });
 });

@@ -115,9 +115,9 @@ export function AnimatedList<T>({
     rows.forEach((row) => {
       if (row.leaving || !exiting.current.has(row.key)) return;
       exiting.current.delete(row.key);
-      const el = nodes.current.get(row.key);
-      el?.style.removeProperty("pointer-events");
-      el?.getAnimations?.().forEach((a) => a.cancel());
+      const el = nodes.current.get(row.key)!;
+      el.style.removeProperty("pointer-events");
+      el.getAnimations?.().forEach((a) => a.cancel());
     });
     before.current = new Map();
   }, [rows]);

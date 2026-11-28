@@ -277,3 +277,146 @@ describe("ConfirmDialog", () => {
     );
   });
 });
+
+function classes(el: Element) {
+  return (el.getAttribute("class") ?? "").split(" ");
+}
+
+describe("input looks", () => {
+  it("an input greys its placeholder, rings on focus and fades when disabled", () => {
+    render(<Input placeholder="type" />);
+    expect(classes(screen.getByPlaceholderText("type"))).toEqual(
+      expect.arrayContaining([
+        "placeholder:text-fg-subtle",
+        "transition-colors",
+        "focus:outline-none",
+        "focus:ring-2",
+        "disabled:opacity-60",
+      ]),
+    );
+  });
+
+  it("a switch is a round track with a knob that sits left while off", () => {
+    render(<Switch checked={false} onChange={() => {}} label="On" />);
+    const s = screen.getByRole("switch", { name: "On" });
+    expect(classes(s)).toEqual(
+      expect.arrayContaining([
+        "relative",
+        "rounded-full",
+        "focus-visible:outline-offset-2",
+        "disabled:opacity-50",
+      ]),
+    );
+    expect(classes(s.firstElementChild!)).toEqual(
+      expect.arrayContaining(["absolute", "bg-white", "translate-x-0"]),
+    );
+  });
+});
+
+describe("feedback looks", () => {
+  it("a banner's icon takes the colour of its tone", () => {
+    const icons = {
+      info: "text-primary",
+      success: "text-success",
+      warning: "text-warning",
+      error: "text-danger",
+    } as const;
+    for (const [tone, colour] of Object.entries(icons)) {
+      const { container, unmount } = render(
+        <Banner tone={tone as keyof typeof icons} title="T" />,
+      );
+      const banner = container.firstElementChild!;
+      expect(classes(banner)).toEqual(
+        expect.arrayContaining(["flex", "rounded-card", "border", "p-4"]),
+      );
+      expect(classes(banner.querySelector("svg")!)).toEqual(
+        expect.arrayContaining(["mt-0.5", "h-5", "w-5", colour]),
+      );
+      unmount();
+    }
+  });
+
+  it("an empty state without an icon or action draws no boxes for them", () => {
+    const { container } = render(<EmptyState title="Nothing" />);
+    expect(container.querySelectorAll(".mb-4, .mt-6")).toHaveLength(0);
+  });
+
+  it("service trouble's button is a secondary one", () => {
+    render(<ServiceTrouble onRetry={() => {}} />);
+    const button = screen.getByRole("button", { name: "Try again" });
+    expect(classes(button)).toEqual(
+      expect.arrayContaining(["border-border-strong", "bg-surface"]),
+    );
+    expect(classes(button)).not.toContain("bg-primary");
+  });
+});
+
+describe("Sheet behaviour", () => {
+  it("takes focus and listens for Escape once it opens", () => {
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <Sheet open={false} onClose={onClose}>
+        Body
+      </Sheet>,
+    );
+    rerender(
+      <Sheet open onClose={onClose}>
+        Body
+      </Sheet>,
+    );
+    const panel = screen.getByRole("dialog").children[1];
+    expect(document.activeElement).toBe(panel);
+    expect(document.body.style.overflow).toBe("hidden");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("closes with the newest close handler", () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const { rerender } = render(
+      <Sheet open onClose={first}>
+        Body
+      </Sheet>,
+    );
+    rerender(
+      <Sheet open onClose={second}>
+        Body
+      </Sheet>,
+    );
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledOnce();
+  });
+
+  it("its panel takes focus without joining the tab order", () => {
+    render(
+      <Sheet open onClose={() => {}}>
+        Body
+      </Sheet>,
+    );
+    const panel = screen.getByRole("dialog").children[1];
+    expect(panel.getAttribute("tabindex")).toBe("-1");
+    expect(classes(panel)).toEqual(
+      expect.arrayContaining([
+        "relative",
+        "flex",
+        "flex-col",
+        "rounded-t-3xl",
+        "sm:rounded-card",
+        "sm:mx-4",
+      ]),
+    );
+  });
+
+  it("draws no subtitle line or footer bar when it has neither", () => {
+    render(
+      <Sheet open onClose={() => {}} title="Only title">
+        Body
+      </Sheet>,
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.querySelector("p")).toBeNull();
+    expect(dialog.querySelector(".border-t")).toBeNull();
+  });
+});

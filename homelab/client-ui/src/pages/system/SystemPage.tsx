@@ -119,14 +119,16 @@ export function SystemPage() {
     suspended: boolean;
     stops_on: string | null;
   }>(consoleUrl ? "billing-credit" : null, "/api/billing/balance");
-  const credit = billing.data ? creditStatus(billing.data) : undefined;
-  const creditDetail =
-    billing.data && credit ? (
-      <>
-        <RollingNumber value={billing.data.credit_cents} format={formatEuros} />
-        {credit.text.slice(formatEuros(billing.data.credit_cents).length)}
-      </>
-    ) : undefined;
+  const balance = billing.data;
+  const credit = balance && creditStatus(balance);
+  const creditDetail = balance && (
+    <>
+      <RollingNumber value={balance.credit_cents} format={formatEuros} />
+      {creditStatus(balance).text.slice(
+        formatEuros(balance.credit_cents).length,
+      )}
+    </>
+  );
 
   const space = storage.data?.space;
   const storageDetail = space ? (

@@ -2,18 +2,19 @@ export type TimeScale = "even" | "true";
 
 export type Frame = "all" | "week" | "month" | "year";
 
-interface FrameOption {
-  value: Frame;
-  label: string;
-  hours: number | null;
-}
-
-export const FRAMES: FrameOption[] = [
-  { value: "all", label: "All copies", hours: null },
-  { value: "week", label: "Last 7 days", hours: 24 * 7 },
-  { value: "month", label: "Last 30 days", hours: 24 * 30 },
-  { value: "year", label: "Last year", hours: 24 * 365 },
+export const FRAMES: { value: Frame; label: string }[] = [
+  { value: "all", label: "All copies" },
+  { value: "week", label: "Last 7 days" },
+  { value: "month", label: "Last 30 days" },
+  { value: "year", label: "Last year" },
 ];
+
+const FRAME_HOURS: Record<Frame, number> = {
+  all: Infinity,
+  week: 24 * 7,
+  month: 24 * 30,
+  year: 24 * 365,
+};
 
 export const SCALES: { value: TimeScale; label: string }[] = [
   { value: "even", label: "Recent days wider" },
@@ -33,9 +34,9 @@ export function frameRange(
   frame: Frame,
   scale: TimeScale,
 ): [number, number] {
-  const limit = FRAMES.find((f) => f.value === frame)?.hours ?? null;
-  const inFrame = ages.filter((a) => limit === null || a <= limit);
-  const framed = limit !== null && inFrame.length > 0;
+  const limit = FRAME_HOURS[frame];
+  const inFrame = ages.filter((a) => a <= limit);
+  const framed = inFrame.length > 0 && Number.isFinite(limit);
   const shown = framed ? inFrame : ages;
   const lo = Math.max(NEAREST_HOURS, Math.min(...shown));
   const hi = Math.max(lo, framed ? limit : Math.max(...shown));

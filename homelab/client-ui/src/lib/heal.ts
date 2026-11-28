@@ -81,13 +81,18 @@ export function useHealStatus(pollMs: number) {
 
 export const SHOW_FINISHED_FOR_SECS = 24 * 3600;
 
-export function recentlyFinished(heal: Heal | null, nowSecs: number): boolean {
-  return (
-    heal !== null &&
-    !heal.running &&
-    heal.finished_at !== null &&
-    nowSecs - heal.finished_at < SHOW_FINISHED_FOR_SECS
-  );
+export function recentlyFinished(
+  heal: Heal | null,
+  nowSecs: number,
+): Heal | null {
+  if (
+    heal === null ||
+    heal.running ||
+    heal.finished_at === null ||
+    nowSecs - heal.finished_at >= SHOW_FINISHED_FOR_SECS
+  )
+    return null;
+  return heal;
 }
 
 export type BannerTone = "error" | "warning" | "info" | "success";
@@ -99,8 +104,9 @@ export function healBannerTone(
   if (!status) return null;
   if (status.heal?.running || healedFrom(status)) return "info";
   if (status.problems.length > 0) return "error";
-  if (!recentlyFinished(status.heal, nowSecs)) return null;
-  return status.heal?.failed ? "warning" : "info";
+  const finished = recentlyFinished(status.heal, nowSecs);
+  if (!finished) return null;
+  return finished.failed ? "warning" : "info";
 }
 
 const RANK: Record<BannerTone, number> = {

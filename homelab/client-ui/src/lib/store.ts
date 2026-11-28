@@ -66,10 +66,12 @@ export const COLLECTION_SIZE = 6;
 export type SortOrder = "popular" | "name" | "updated";
 
 export function formatCount(n: number): string {
-  if (!Number.isFinite(n) || n < 0) return "0";
-  if (n < 1000) return String(Math.round(n));
-  const [value, unit] = n < 1_000_000 ? [n / 1000, "k"] : [n / 1_000_000, "M"];
-  const shown = value >= 100 ? Math.round(value) : Number(value.toFixed(1));
+  const count = Number.isFinite(n) ? Math.max(0, n) : 0;
+  if (count < 1000) return String(Math.round(count));
+  const [value, unit] =
+    count < 1_000_000 ? [count / 1000, "k"] : [count / 1_000_000, "M"];
+  const shown =
+    Math.floor(value) >= 100 ? Math.round(value) : Number(value.toFixed(1));
   return `${shown}${unit}`;
 }
 
@@ -84,12 +86,22 @@ function popularity(app: CatalogApp, stats: Map<string, AppStats>): number {
   return ((s?.installs ?? 0) + (s?.hearts ?? 0)) * 1000 + (app.stars ?? 0);
 }
 
+const byName = (a: CatalogApp, b: CatalogApp) => a.name.localeCompare(b.name);
+
+function mostPopular(
+  apps: CatalogApp[],
+  stats: Map<string, AppStats>,
+): CatalogApp[] {
+  return [...apps].sort(
+    (a, b) => popularity(b, stats) - popularity(a, stats) || byName(a, b),
+  );
+}
+
 export function sortApps(
   apps: CatalogApp[],
   order: SortOrder,
   stats: Map<string, AppStats>,
 ): CatalogApp[] {
-  const byName = (a: CatalogApp, b: CatalogApp) => a.name.localeCompare(b.name);
   const sorted = [...apps];
   if (order === "name") return sorted.sort(byName);
   if (order === "updated") {
@@ -97,9 +109,7 @@ export function sortApps(
       a.pushed_at ? new Date(a.pushed_at).getTime() || 0 : 0;
     return sorted.sort((a, b) => when(b) - when(a) || byName(a, b));
   }
-  return sorted.sort(
-    (a, b) => popularity(b, stats) - popularity(a, stats) || byName(a, b),
-  );
+  return mostPopular(apps, stats);
 }
 
 export function inCollection(
@@ -107,9 +117,8 @@ export function inCollection(
   collection: string,
   stats: Map<string, AppStats>,
 ): CatalogApp[] {
-  return sortApps(
-    apps.filter((a) => (a.collections ?? []).includes(collection)),
-    "popular",
+  return mostPopular(
+    apps.filter((a) => a.collections?.includes(collection)),
     stats,
   ).slice(0, COLLECTION_SIZE);
 }
@@ -145,10 +154,10 @@ export function similarApps(
   stats: Map<string, AppStats>,
 ): CatalogApp[] {
   const group = groupFor(app);
-  const mine = new Set(app.collections ?? []);
+  const mine = new Set(app.collections);
   const closeness = (other: CatalogApp) =>
     (groupFor(other) === group ? 3 : 0) +
-    (other.collections ?? []).filter((c) => mine.has(c)).length;
+    (other.collections?.filter((c) => mine.has(c)).length ?? 0);
   const scored = apps
     .filter((other) => other.id !== app.id)
     .map((other) => ({ other, score: closeness(other) }))
@@ -168,19 +177,20 @@ export function packMemberEntries(
   pack: Pick<CatalogApp, "repo" | "members">,
   catalog: CatalogApp[],
 ): CatalogApp[] {
-  return (pack.members ?? []).flatMap((id) => {
-    const found =
-      catalog.find((a) => a.id === id && a.repo === pack.repo) ??
-      catalog.find((a) => a.id === id);
-    return found ? [found] : [];
-  });
+  return (
+    pack.members?.flatMap((id) => {
+      const found =
+        catalog.find((a) => a.id === id && a.repo === pack.repo) ??
+        catalog.find((a) => a.id === id);
+      return found ? [found] : [];
+    }) ?? []
+  );
 }
 
 export function matchesSearch(text: string, query: string): boolean {
   const haystack = text.toLowerCase();
   return query
     .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
+    .split(/\s/)
     .every((word) => haystack.includes(word));
 }

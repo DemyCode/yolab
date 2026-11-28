@@ -16,3 +16,13 @@ describe("fromOldBoxPath", () => {
     expect(fromOldBoxPath("/box/system")).toBe("/system/updates");
   });
 });
+
+describe("fromOldBoxPath with deeper paths", () => {
+  it("drops a trailing slash", () => {
+    expect(fromOldBoxPath("/box/storage/")).toBe("/system/storage");
+  });
+
+  it("keeps every level below the old page", () => {
+    expect(fromOldBoxPath("/box/backups/gitea")).toBe("/system/backups/gitea");
+  });
+});

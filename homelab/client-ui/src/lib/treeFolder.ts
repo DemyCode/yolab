@@ -12,16 +12,15 @@ export interface FolderListing {
 export function cleanFolder(value: unknown): string {
   return String(value ?? "")
     .replace(/\/{2,}/g, "/")
-    .replace(/^\/+|\/+$/g, "");
+    .replace(/^\/|\/$/g, "");
 }
 
 export function splitFolder(value: unknown): { parent: string; name: string } {
   const raw = String(value ?? "")
     .replace(/\/{2,}/g, "/")
-    .replace(/^\/+/, "");
+    .replace(/^\//, "");
   const cut = raw.lastIndexOf("/");
-  if (cut < 0) return { parent: "", name: raw };
-  return { parent: raw.slice(0, cut), name: raw.slice(cut + 1) };
+  return { parent: raw.slice(0, Math.max(cut, 0)), name: raw.slice(cut + 1) };
 }
 
 export function joinFolder(parent: string, name: string): string {
@@ -55,7 +54,7 @@ function subsequence(needle: string, hay: string): boolean {
     if (c === needle[i]) i += 1;
     if (i === needle.length) return true;
   }
-  return needle.length === 0;
+  return false;
 }
 
 export function rankFolders(
@@ -66,7 +65,6 @@ export function rankFolders(
   const t = typed.toLowerCase();
   const score = (f: string): number => {
     const l = f.toLowerCase();
-    if (l === t) return 0;
     if (l.startsWith(t)) return 1;
     if (l.includes(t)) return 2;
     if (subsequence(t, l)) return 3;
@@ -157,7 +155,7 @@ export async function folderProblem(
 }
 
 export function folderAllowed(pattern: unknown, value: string): boolean {
-  if (typeof pattern !== "string" || pattern === "") return true;
+  if (typeof pattern !== "string") return true;
   try {
     return new RegExp(pattern, "u").test(value);
   } catch (e) {

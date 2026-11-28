@@ -628,3 +628,491 @@ describe("BackupTimelinePage, a failed reload", () => {
     expect(header()).toBe("2 copies");
   });
 });
+
+const OTHER = "yolab-other";
+const other = `/api/backups/apps/${OTHER}`;
+
+function GoTo({ path }: { path: string }) {
+  const navigate = useNavigate();
+  return <button onClick={() => navigate(path)}>switch service</button>;
+}
+
+function openAndSwitch() {
+  return render(
+    <MemoryRouter initialEntries={[`/system/backups/${NS}`]}>
+      <Routes>
+        <Route
+          path="/system/backups/:namespace"
+          element={
+            <>
+              <BackupTimelinePage />
+              <GoTo path={`/system/backups/${OTHER}`} />
+            </>
+          }
+        />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+const both = {
+  "GET /api/backups/protected": {
+    configured: true,
+    apps: [app(), app({ namespace: OTHER, instance_name: "other" })],
+  },
+  [`GET ${other}/points`]: copies([point("o1", 1)]),
+};
+
+const switchService = () =>
+  fireEvent.click(screen.getByRole("button", { name: "switch service" }));
+
+describe("BackupTimelinePage, moving to another service", () => {
+  it("lists the copies of the service it moved to", async () => {
+    const server = serve(both);
+    openAndSwitch();
+    await waitFor(() => expect(header()).toBe("2 copies"));
+    switchService();
+    await waitFor(() => expect(header()).toBe("1 copy"));
+    expect(server.sent("GET", `${other}/points`)).toHaveLength(1);
+  });
+
+  it("reloads the copies of the service it moved to", async () => {
+    const server = serve({ ...both, [`PUT ${other}/budget`]: undefined });
+    openAndSwitch();
+    await waitFor(() => expect(header()).toBe("2 copies"));
+    switchService();
+    await waitFor(() => expect(header()).toBe("1 copy"));
+    fireEvent.change(screen.getByLabelText("Space in GB"), {
+      target: { value: "25" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(server.sent("GET", `${other}/points`)).toHaveLength(2),
+    );
+    expect(server.sent("GET", `${base}/points`)).toHaveLength(1);
+  });
+
+  it("ignores the copies of the service it left", async () => {
+    const late = deferred<unknown>();
+    serve({ ...both, [`GET ${base}/points`]: () => late.promise });
+    openAndSwitch();
+    switchService();
+    await waitFor(() => expect(header()).toBe("1 copy"));
+    late.resolve(copies([point("s1", 1), point("s2", 3)]));
+    await settle();
+    expect(header()).toBe("1 copy");
+  });
+
+  it("ignores a failure listing the service it left", async () => {
+    const late = deferred<unknown>();
+    serve({ ...both, [`GET ${base}/points`]: () => late.promise });
+    openAndSwitch();
+    switchService();
+    await waitFor(() => expect(header()).toBe("1 copy"));
+    late.reject(new Error("late"));
+    await settle();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("late")).toBeNull();
+  });
+
+  it("forgets why the service it left could not be listed", async () => {
+    serve({ ...both, [`GET ${base}/points`]: reply(500, '{"error":"gone"}') });
+    openAndSwitch();
+    expect(await screen.findByText("gone")).toBeTruthy();
+    switchService();
+    await waitFor(() => expect(header()).toBe("1 copy"));
+    expect(screen.queryByText("gone")).toBeNull();
+  });
+});
+
+describe("BackupTimelinePage, a reload after a failed one", () => {
+  it("clears the out-of-date warning once the list is read again", async () => {
+    let n = 0;
+    serve({
+      [`GET ${base}/points`]: () =>
+        ++n === 2
+          ? reply(500, '{"error":"repo busy"}')()
+          : copies([point("s1", 1), point("s2", 3)]),
+      [`PUT ${base}/budget`]: undefined,
+    });
+    open();
+    fireEvent.change(await screen.findByLabelText("Space in GB"), {
+      target: { value: "25" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("repo busy");
+    expect(screen.getAllByText("repo busy")).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Restore" })).toHaveLength(2);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save" })).toHaveProperty(
+        "disabled",
+        false,
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+});
+
+describe("BackupTimelinePage, how much a copy frees", () => {
+  const pickSecond = () => {
+    fireEvent.click(screen.getByRole("button", { pressed: false }));
+    fireEvent.click(screen.getByText("Delete this copy"));
+  };
+
+  async function askAboutFirst() {
+    fireEvent.click(await screen.findByRole("button", { pressed: true }));
+    fireEvent.click(screen.getByText("Delete this copy"));
+  }
+
+  it("works it out again for another copy asked about", async () => {
+    serve({
+      [`GET ${base}/points/s1/frees`]: { frees_bytes: 1000 },
+      [`GET ${base}/points/s2/frees`]: never(),
+    });
+    open();
+    await askAboutFirst();
+    expect(await screen.findByText("It frees about 1 KB.")).toBeTruthy();
+    pickSecond();
+    expect(
+      screen.getByText("Working out how much space it frees…"),
+    ).toBeTruthy();
+  });
+
+  it("keeps the answer for the copy asked about when an older one comes later", async () => {
+    const late = deferred<unknown>();
+    serve({
+      [`GET ${base}/points/s1/frees`]: () => late.promise,
+      [`GET ${base}/points/s2/frees`]: { frees_bytes: 5000 },
+    });
+    open();
+    await askAboutFirst();
+    pickSecond();
+    expect(await screen.findByText("It frees about 5 KB.")).toBeTruthy();
+    late.resolve({ frees_bytes: 1000 });
+    await settle();
+    expect(screen.getByText("It frees about 5 KB.")).toBeTruthy();
+  });
+
+  it("keeps the answer for the copy asked about when an older failure comes later", async () => {
+    const late = deferred<unknown>();
+    serve({
+      [`GET ${base}/points/s1/frees`]: () => late.promise,
+      [`GET ${base}/points/s2/frees`]: { frees_bytes: 5000 },
+    });
+    open();
+    await askAboutFirst();
+    pickSecond();
+    expect(await screen.findByText("It frees about 5 KB.")).toBeTruthy();
+    late.reject(new Error("x"));
+    await settle();
+    expect(screen.getByText("It frees about 5 KB.")).toBeTruthy();
+  });
+
+  it("closes once the copy is to be deleted", async () => {
+    serve({
+      [`GET ${base}/points/s1/frees`]: { frees_bytes: 1 },
+      [`DELETE ${base}/points/s1`]: never(),
+    });
+    open();
+    await askAboutFirst();
+    fireEvent.click(screen.getByRole("button", { name: "Delete it" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(header()).toBe("1 copy");
+  });
+});
+
+describe("BackupTimelinePage, each copy", () => {
+  const dates = () => [
+    ...document.querySelectorAll<HTMLButtonElement>("button[aria-pressed]"),
+  ];
+  const rowOf = (el: Element) => el.closest("div.px-5")!;
+
+  it("marks only the chosen copy, and chooses the one clicked", async () => {
+    serve();
+    open();
+    await screen.findByRole("button", { pressed: true });
+    expect(dates().map((d) => d.getAttribute("aria-pressed"))).toEqual([
+      "true",
+      "false",
+    ]);
+    const [chosen, other] = dates();
+    expect(chosen.className).toContain("font-mono");
+    expect(chosen.className).toContain("text-primary");
+    expect(other.className).toContain("font-mono");
+    expect(other.className).not.toContain("text-primary");
+    expect(rowOf(other).children).toHaveLength(1);
+    expect(rowOf(chosen).querySelector("span.text-danger")).toBeNull();
+    fireEvent.click(other);
+    expect(dates().map((d) => d.getAttribute("aria-pressed"))).toEqual([
+      "false",
+      "true",
+    ]);
+  });
+
+  it("says only how old a copy is when nothing else is known", async () => {
+    serve();
+    open();
+    expect(await screen.findByText("3 d ago")).toBeTruthy();
+  });
+
+  it("clears why a copy could not be opened when it is tried again", async () => {
+    const server = serve({
+      [`GET ${base}/definition?snapshot_id=s1`]: { app_id: "" },
+    });
+    open();
+    fireEvent.click(
+      (await screen.findAllByRole("button", { name: "Restore" }))[0],
+    );
+    expect(
+      await screen.findByText("That backup does not say which service it is."),
+    ).toBeTruthy();
+    server.routes[`GET ${base}/definition?snapshot_id=s1`] = never();
+    fireEvent.click(screen.getAllByRole("button", { name: "Restore" })[0]);
+    expect(
+      screen.queryByText("That backup does not say which service it is."),
+    ).toBeNull();
+  });
+
+  it("hides a copy while it is deleted", async () => {
+    serve({
+      [`GET ${base}/points/s1/frees`]: { frees_bytes: 1 },
+      [`DELETE ${base}/points/s1`]: never(),
+    });
+    open();
+    fireEvent.click(await screen.findByRole("button", { pressed: true }));
+    fireEvent.click(screen.getByText("Delete this copy"));
+    fireEvent.click(screen.getByRole("button", { name: "Delete it" }));
+    expect(header()).toBe("1 copy");
+    expect(screen.getAllByRole("button", { name: "Restore" })).toHaveLength(1);
+  });
+
+  it("keeps hiding a copy still being deleted when an earlier one is done", async () => {
+    const first = deferred<Response>();
+    serve({
+      [`GET ${base}/points`]: copies([
+        point("s1", 1),
+        point("s2", 3),
+        point("s3", 5),
+      ]),
+      [`GET ${base}/points/s1/frees`]: { frees_bytes: 1 },
+      [`GET ${base}/points/s2/frees`]: { frees_bytes: 1 },
+      [`DELETE ${base}/points/s1`]: () => first.promise,
+      [`DELETE ${base}/points/s2`]: never(),
+    });
+    open();
+    fireEvent.click(await screen.findByRole("button", { pressed: true }));
+    fireEvent.click(screen.getByText("Delete this copy"));
+    fireEvent.click(screen.getByRole("button", { name: "Delete it" }));
+    fireEvent.click(screen.getByText("Delete this copy"));
+    fireEvent.click(screen.getByRole("button", { name: "Delete it" }));
+    expect(
+      screen.getByText("Deleting 2 copies in the background…"),
+    ).toBeTruthy();
+    first.resolve(new Response(null, { status: 204 }));
+    expect(
+      await screen.findByText("Deleting 1 copy in the background…"),
+    ).toBeTruthy();
+    expect(header()).toBe("2 copies");
+  });
+});
+
+describe("BackupTimelinePage, what it shows exactly", () => {
+  it("is named after its own service, not the first one listed", async () => {
+    serve({
+      "GET /api/backups/protected": {
+        configured: true,
+        apps: [app({ namespace: OTHER, instance_name: "other" }), app()],
+      },
+    });
+    open();
+    await screen.findByText("Backing up");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("gitea");
+  });
+
+  it("offers no deletion before its copies are listed", async () => {
+    serve({ [`GET ${base}/points`]: never() });
+    open();
+    expect(await screen.findByText("Backing up")).toBeTruthy();
+    expect(screen.queryByText("Delete all its backups")).toBeNull();
+  });
+
+  it("is busy while a backup runs", async () => {
+    serve({
+      "GET /api/backups/protected": {
+        configured: true,
+        apps: [app({ state: "running" })],
+      },
+    });
+    open();
+    expect(
+      await screen.findByRole("button", { name: "Backing up…" }),
+    ).toHaveProperty("disabled", true);
+  });
+
+  it("says nothing is being deleted when nothing is", async () => {
+    serve();
+    open();
+    await screen.findAllByRole("button", { name: "Restore" });
+    expect(screen.queryByText(/^Deleting/)).toBeNull();
+  });
+
+  it("says how much space the newest copy outgrew", async () => {
+    serve({
+      [`GET ${base}/points`]: copies([point("s1", 1)], {
+        over_budget: true,
+        size_bytes: 1.5e9,
+        budget_bytes: 1e9,
+      }),
+    });
+    open();
+    expect(
+      await screen.findByText(/bigger than its 1 GB of space/),
+    ).toBeTruthy();
+  });
+
+  it("checks on the service every ten seconds", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const server = serve();
+    open();
+    await screen.findByText("Backing up");
+    expect(server.sent("GET", "/api/backups/protected")).toHaveLength(1);
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(server.sent("GET", "/api/backups/protected")).toHaveLength(2);
+  });
+});
+
+describe("BackupTimelinePage, notes", () => {
+  const note = (text: string) => screen.getByText(text).className;
+
+  it("shows a saved setting in green and a refused one in red", async () => {
+    const server = serve({ "PUT /api/apps/gitea/backup": undefined });
+    open();
+    fireEvent.click(await screen.findByRole("switch"));
+    await screen.findByText("Saved");
+    expect(note("Saved")).toContain("text-xs");
+    expect(note("Saved")).toContain("text-success");
+    expect(note("Saved")).not.toContain("text-danger");
+    server.routes["PUT /api/apps/gitea/backup"] = () => Promise.reject("x");
+    await waitFor(() =>
+      expect(screen.getByRole("switch")).toHaveProperty("disabled", false),
+    );
+    fireEvent.click(screen.getByRole("switch"));
+    await screen.findByText("That was not saved.");
+    expect(note("That was not saved.")).toContain("text-xs");
+    expect(note("That was not saved.")).toContain("text-danger");
+    expect(note("That was not saved.")).not.toContain("text-success");
+  });
+
+  it("shows saved space in green", async () => {
+    serve({ [`PUT ${base}/budget`]: undefined });
+    open();
+    fireEvent.change(await screen.findByLabelText("Space in GB"), {
+      target: { value: "25" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Saved");
+    expect(note("Saved")).toContain("text-success");
+  });
+
+  async function savedFirst(server: ReturnType<typeof serve>) {
+    server.routes["PUT /api/apps/gitea/backup"] = undefined;
+    fireEvent.click(await screen.findByRole("switch"));
+    await screen.findByText("Saved");
+    await waitFor(() =>
+      expect(screen.getByRole("switch")).toHaveProperty("disabled", false),
+    );
+  }
+
+  it("clears the last note when a copy is deleted", async () => {
+    const server = serve({
+      [`GET ${base}/points/s1/frees`]: { frees_bytes: 1 },
+      [`DELETE ${base}/points/s1`]: never(),
+    });
+    open();
+    await savedFirst(server);
+    fireEvent.click(screen.getByRole("button", { pressed: true }));
+    fireEvent.click(screen.getByText("Delete this copy"));
+    fireEvent.click(screen.getByRole("button", { name: "Delete it" }));
+    expect(screen.queryByText("Saved")).toBeNull();
+  });
+
+  it("clears the last note when every copy is deleted", async () => {
+    const server = serve({ [`DELETE ${base}`]: never() });
+    open();
+    await savedFirst(server);
+    fireEvent.click(screen.getByText("Delete all its backups"));
+    fireEvent.click(screen.getByRole("button", { name: "Delete them all" }));
+    expect(screen.queryByText("Saved")).toBeNull();
+  });
+
+  it("clears the last note when a backup starts", async () => {
+    const server = serve({ [`POST ${base}/run-now`]: never() });
+    open();
+    await savedFirst(server);
+    fireEvent.click(screen.getByRole("button", { name: "Back up now" }));
+    expect(screen.queryByText("Saved")).toBeNull();
+  });
+
+  it("clears the last note and waits while a setting is saved", async () => {
+    const server = serve({
+      "PUT /api/apps/gitea/backup": reply(400, '{"error":"bad cron"}'),
+    });
+    open();
+    fireEvent.click(await screen.findByRole("switch"));
+    expect(await screen.findByText("bad cron")).toBeTruthy();
+    server.routes["PUT /api/apps/gitea/backup"] = never();
+    fireEvent.click(screen.getByRole("switch"));
+    expect(screen.queryByText("bad cron")).toBeNull();
+    expect(screen.getByRole("switch")).toHaveProperty("disabled", true);
+  });
+
+  it("clears the last note and waits while the space is saved", async () => {
+    const server = serve({ [`PUT ${base}/budget`]: () => Promise.reject("x") });
+    open();
+    fireEvent.change(await screen.findByLabelText("Space in GB"), {
+      target: { value: "5" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("The space was not saved.")).toBeTruthy();
+    server.routes[`PUT ${base}/budget`] = never();
+    await waitFor(() =>
+      expect(screen.getByRole("switch")).toHaveProperty("disabled", false),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.queryByText("The space was not saved.")).toBeNull();
+    expect(screen.getByRole("switch")).toHaveProperty("disabled", true);
+  });
+});
+
+describe("BackupTimelinePage, deleting every copy", () => {
+  it("asks under the service's name, with nothing said about space it does not know", async () => {
+    serve();
+    open();
+    fireEvent.click(await screen.findByText("Delete all its backups"));
+    expect(
+      screen.getByRole("heading", { name: "Delete every backup of gitea?" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/^Every copy is deleted for good/).textContent,
+    ).toBe(
+      "Every copy is deleted for good, in the background. gitea can no longer be brought back to any of them.",
+    );
+  });
+
+  it("closes when cancelled", async () => {
+    serve();
+    open();
+    fireEvent.click(await screen.findByText("Delete all its backups"));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("closes once confirmed", async () => {
+    serve({ [`DELETE ${base}`]: never() });
+    open();
+    fireEvent.click(await screen.findByText("Delete all its backups"));
+    fireEvent.click(screen.getByRole("button", { name: "Delete them all" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});

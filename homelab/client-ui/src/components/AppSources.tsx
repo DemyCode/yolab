@@ -72,13 +72,10 @@ export function AppSources({ onChanged }: { onChanged?: () => void }) {
     try {
       const res = await api.post<SyncResult>("/api/apps/repos/sync");
       const failed = Object.entries(res).filter(([, r]) => !r.ok);
-      if (failed.length > 0) {
-        setError(
-          failed
-            .map(([n, r]) => `${n}: ${r.error ?? "could not be read"}`)
-            .join(" · "),
-        );
-      }
+      const problems = failed
+        .map(([n, r]) => `${n}: ${r.error ?? "could not be read"}`)
+        .join(" · ");
+      setError(problems || null);
       const ok = Object.entries(res).filter(([, r]) => r.ok);
       if (ok.length > 0) {
         const total = ok.reduce((n, [, r]) => n + (r.charts ?? 0), 0);

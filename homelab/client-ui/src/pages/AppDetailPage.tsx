@@ -136,7 +136,7 @@ function TechnicalDetails({ app }: { app: AppInfo }) {
   const logBox = useRef<HTMLPreElement | null>(null);
 
   function stopLogs() {
-    logStream.current?.abort();
+    logStream.current!.abort();
     logStream.current = null;
     setLogs((l) => ({ ...l!, live: false }));
   }
@@ -164,8 +164,6 @@ function TechnicalDetails({ app }: { app: AppInfo }) {
     ).then(settle);
   }
 
-  useEffect(() => () => logStream.current?.abort(), []);
-
   useEffect(() => {
     const el = logBox.current;
     if (el) el.scrollTop = el.scrollHeight;
@@ -190,6 +188,7 @@ function TechnicalDetails({ app }: { app: AppInfo }) {
     return () => {
       cancelled = true;
       clearInterval(timer);
+      logStream.current?.abort();
     };
   }, [app.instance_name]);
 
@@ -214,7 +213,10 @@ function TechnicalDetails({ app }: { app: AppInfo }) {
           <p className="text-sm text-fg-muted">Nothing running right now.</p>
         ) : (
           podsByMember(pods).map((section) => (
-            <div key={section.member ?? ""} className="mb-2 last:mb-0">
+            <div
+              key={JSON.stringify(section.member)}
+              className="mb-2 last:mb-0"
+            >
               {section.member && (
                 <h4 className="mb-1 text-xs font-medium text-fg">
                   {section.member}
@@ -272,7 +274,7 @@ function TechnicalDetails({ app }: { app: AppInfo }) {
                           <ul className="mt-1 space-y-0.5 pl-4">
                             {containers.map((c) => (
                               <li
-                                key={`${c.init ? "init-" : ""}${c.name}`}
+                                key={JSON.stringify([c.init, c.name])}
                                 className="flex items-center gap-2 text-xs"
                               >
                                 <span
@@ -308,7 +310,7 @@ function TechnicalDetails({ app }: { app: AppInfo }) {
                           <ul className="mt-1.5 space-y-0.5 border-l border-border pl-3 ml-4">
                             {events.map((e, i) => (
                               <li
-                                key={`${e.at}-${e.reason}-${i}`}
+                                key={i}
                                 className={cn(
                                   "text-xs",
                                   e.warning ? "text-warning" : "text-fg-subtle",

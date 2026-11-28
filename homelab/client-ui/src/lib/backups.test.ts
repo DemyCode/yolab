@@ -406,13 +406,14 @@ describe("serviceBanner", () => {
   });
 
   it("then copies that need more than their space, with both sizes", () => {
+    const old = app({ last_ok_at: "2026-09-01T03:00:00Z" });
     expect(
       serviceBanner(
-        app({ last_ok_at: "2026-09-01T03:00:00Z" }),
+        old,
         copies({ over_budget: true, size_bytes: 9, budget_bytes: 1 }),
         NOW,
       ),
-    ).toEqual({ kind: "over", sizeBytes: 9, budgetBytes: 1 });
+    ).toEqual({ kind: "over", app: old, sizeBytes: 9, budgetBytes: 1 });
   });
 
   it("then a service with no recent copy", () => {
@@ -474,5 +475,105 @@ describe("backups edge cases", () => {
     expect(
       serviceBanner(app({ state: "failed", error: null }), null, NOW),
     ).toEqual({ kind: "failed", error: "The last backup failed." });
+  });
+});
+
+describe("backups, exactly", () => {
+  const ago = (h: number) => new Date(NOW - h * 3_600_000).toISOString();
+
+  const service = (name: string, sizeBytes: number | null): BackupService => ({
+    namespace: `yolab-${name}`,
+    name,
+    appId: "gitea",
+    installed: true,
+    protection: app(),
+    copies: 1,
+    sizeBytes,
+  });
+
+  it("names every state in its own words", () => {
+    expect(
+      (["ok", "running", "queued", "failed", "never", "off"] as const).map(
+        protectionLabel,
+      ),
+    ).toEqual([
+      "Saved",
+      "Saving now",
+      "Waiting its turn",
+      "Last save failed",
+      "Not saved yet",
+      "Backups off",
+    ]);
+  });
+
+  it("a copy exactly as old as the window is already stale", () => {
+    expect(isStale(app({ last_ok_at: ago(24) }), NOW, 24)).toBe(true);
+  });
+
+  it("only takes the prefix off the front of a namespace", () => {
+    expect(serviceName("app-yolab-x")).toBe("app-yolab-x");
+  });
+
+  it("moves to the next unit exactly at its boundary", () => {
+    expect(ageLabel(ago(1), NOW)).toBe("1 h ago");
+    expect(ageLabel(ago(24), NOW)).toBe("1 d ago");
+    expect(ageLabel(ago(24 * 60), NOW)).toBe("2 mo ago");
+    expect(ageLabel(ago(24 * 730), NOW)).toBe("2 y ago");
+  });
+
+  it("shows a service waiting its turn as busy", () => {
+    const queued = service("q", null);
+    queued.protection = app({ state: "queued" });
+    expect(serviceTone(queued, NOW)).toBe("busy");
+  });
+
+  it("puts an empty backup before one not measured yet, whatever the order", () => {
+    const zero = service("b-zero", 0);
+    const unknown = service("a-unknown", null);
+    expect(byStorage([zero, unknown]).map((s) => s.name)).toEqual([
+      "b-zero",
+      "a-unknown",
+    ]);
+    expect(byStorage([unknown, zero]).map((s) => s.name)).toEqual([
+      "b-zero",
+      "a-unknown",
+    ]);
+  });
+
+  it("does not reorder the list it was given", () => {
+    const given = [service("small", 1), service("big", 9)];
+    byStorage(given);
+    expect(given.map((s) => s.name)).toEqual(["small", "big"]);
+  });
+
+  it("needs both sizes before it says the copies do not fit", () => {
+    const copies = (over: Partial<RestorePoints>): RestorePoints => ({
+      configured: true,
+      points: [],
+      over_budget: true,
+      size_bytes: 9,
+      budget_bytes: 1,
+      ...over,
+    });
+    expect(serviceBanner(app(), copies({ size_bytes: null }), NOW)).toBeNull();
+    expect(
+      serviceBanner(app(), copies({ budget_bytes: null }), NOW),
+    ).toBeNull();
+  });
+
+  it("names every preset schedule", () => {
+    expect(
+      ["0 3 * * *", "0 */6 * * *", "0 3 * * 0", "0 3 1 * *"].map(scheduleLabel),
+    ).toEqual([
+      "Every day at 03:00",
+      "Every 6 hours",
+      "Every Sunday at 03:00",
+      "On the 1st of each month",
+    ]);
+  });
+
+  it("reads a budget typed with spaces around it", () => {
+    expect(budgetToBytes(" 2,5 ")).toBe(2_500_000_000);
+    expect(budgetToBytes("   ")).toBeNull();
   });
 });

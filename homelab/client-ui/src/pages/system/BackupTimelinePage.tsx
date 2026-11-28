@@ -411,14 +411,14 @@ export function BackupTimelinePage() {
                 >
                   Give it {formatBytes(spaceToFit(banner.sizeBytes))}
                 </Button>
-                {app?.enabled && (
+                {banner.app.enabled && (
                   <Button
                     variant="secondary"
                     size="sm"
                     onClick={() =>
-                      void savePolicy(app.instance_name, {
+                      void savePolicy(banner.app.instance_name, {
                         enabled: false,
-                        schedule: app.schedule,
+                        schedule: banner.app.schedule,
                       })
                     }
                     loading={saving}
@@ -610,7 +610,7 @@ export function BackupTimelinePage() {
             detail={
               !installed
                 ? "This service is no longer installed. Its copies keep taking space until you delete them."
-                : app?.enabled
+                : app.enabled
                   ? "Frees the space its copies take. Its next backup starts a new copy, so turn its backups off first to stop paying for them."
                   : "Frees the space its copies take. Its backups are off, so no new copy is made."
             }

@@ -20,6 +20,8 @@ interface Branch {
 
 type Dependencies = Record<string, { oneOf?: Branch[]; properties?: unknown }>;
 
+export const NO_BRANCHES: readonly Branch[] = [];
+
 export interface ConfigSchema {
   type?: string;
   title?: string;
@@ -45,7 +47,9 @@ function switches(
 ): [string, { oneOf?: Branch[] }][] {
   return Object.entries(dependencies ?? {}).flatMap(([toggle, dep]) => [
     [toggle, dep] as [string, { oneOf?: Branch[] }],
-    ...(dep.oneOf ?? []).flatMap((branch) => switches(branch.dependencies)),
+    ...(dep.oneOf ?? NO_BRANCHES).flatMap((branch) =>
+      switches(branch.dependencies),
+    ),
   ]);
 }
 
@@ -55,7 +59,7 @@ function revealedProps(
   const revealed = new Map<string, Map<string, SchemaProp>>();
   for (const [toggle, dep] of switches(schema.dependencies)) {
     const fields = revealed.get(toggle) ?? new Map<string, SchemaProp>();
-    for (const branch of dep.oneOf ?? []) {
+    for (const branch of dep.oneOf ?? NO_BRANCHES) {
       for (const [name, prop] of Object.entries(branch.properties ?? {})) {
         if (
           name !== toggle &&
@@ -164,7 +168,7 @@ export function addressField(schema: ConfigSchema): string | undefined {
     ([, p]) => p.format === "tunnel",
   )?.[0];
   if (top) return top;
-  const switched = schema.dependencies?.yolab_enabled?.oneOf ?? [];
+  const switched = schema.dependencies?.yolab_enabled?.oneOf ?? NO_BRANCHES;
   for (const branch of switched) {
     const found = Object.entries(branch.properties ?? {}).find(
       ([, p]) => p.format === "tunnel",
@@ -182,7 +186,7 @@ export function chosenBranchDefaults(
   const seen = { ...values };
   const fill = (dependencies: Dependencies | undefined) => {
     for (const [toggle, dep] of Object.entries(dependencies ?? {})) {
-      const branch = (dep.oneOf ?? []).find(
+      const branch = (dep.oneOf ?? NO_BRANCHES).find(
         (b) => b.properties?.[toggle]?.const === seen[toggle],
       );
       for (const [name, prop] of Object.entries(branch?.properties ?? {})) {

@@ -54,8 +54,10 @@ describe("saveSettings", () => {
         throw new TypeError("network down");
       }),
     );
-    const saved = await saveSettings(monthly10);
-    expect(saved.ok).toBe(false);
+    expect(await saveSettings(monthly10)).toEqual({
+      ok: false,
+      error: "The settings were not saved.",
+    });
   });
 });
 

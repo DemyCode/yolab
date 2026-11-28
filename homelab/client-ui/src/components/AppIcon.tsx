@@ -17,7 +17,7 @@ export function AppIcon({
 
   const bundled = appId ? CATALOG_ICONS[appId] : undefined;
   const remote =
-    icon && (/^(https?:)?\/\//.test(icon) || icon.startsWith("/"))
+    icon && (/^https?:\/\//.test(icon) || icon.startsWith("/"))
       ? icon
       : undefined;
   const src = bundled ?? remote;

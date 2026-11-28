@@ -1593,7 +1593,6 @@ async fn osd_unit_state<H: Host>(host: &H, osd_id: i64) -> Option<String> {
         .await
         .ok()
         .map(|o| o.stdout.trim().to_string())
-        .filter(|s| !s.is_empty())
 }
 
 async fn stop_foreign_osd_units<H: Host>(host: &H) -> Result<()> {
@@ -3414,6 +3413,12 @@ mod tests {
         assert!(is_running(Some("reloading")));
         assert!(!is_running(Some("inactive")));
         assert!(!is_running(None));
+    }
+
+    #[test]
+    fn a_unit_with_no_state_given_is_neither_running_nor_stopped() {
+        assert!(!is_running(Some("")));
+        assert!(!is_stopped(Some("")));
     }
 
     #[test]

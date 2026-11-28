@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -20,6 +20,7 @@ import { SystemPage } from "@/pages/system/SystemPage";
 import { SystemSubPage } from "@/pages/system/SystemSubPage";
 import { api, ApiError, setUnauthorizedHandler } from "@/lib/api";
 import { forgetAll } from "@/lib/localCache";
+import { useResource } from "@/lib/useResource";
 
 const StoragePage = lazy(() =>
   import("@/pages/system/StoragePage").then((m) => ({
@@ -66,27 +67,28 @@ function Loading() {
   );
 }
 
+function checkSession(): Promise<boolean> {
+  return api.get("/api/status").then(
+    () => true,
+    (e: unknown) => !(e instanceof ApiError && e.isUnauthorized),
+  );
+}
+
+function forgetSession(setLoggedIn: (loggedIn: boolean) => void) {
+  forgetAll();
+  setLoggedIn(false);
+}
+
 export default function App() {
-  const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
-
-  const handleLogout = useCallback(() => {
-    forgetAll();
-    setLoggedIn(false);
-  }, []);
+  const session = useResource("session", checkSession);
+  const [chosen, setLoggedIn] = useState<boolean | null>(null);
+  const loggedIn = chosen ?? session.data ?? null;
 
   useEffect(() => {
-    setUnauthorizedHandler(handleLogout);
+    if (!loggedIn) return;
+    setUnauthorizedHandler(() => forgetSession(setLoggedIn));
     return () => setUnauthorizedHandler(null);
-  }, [handleLogout]);
-
-  useEffect(() => {
-    api
-      .get("/api/status")
-      .then(() => setLoggedIn(true))
-      .catch((e: unknown) => {
-        setLoggedIn(!(e instanceof ApiError && e.isUnauthorized));
-      });
-  }, []);
+  }, [loggedIn]);
 
   if (loggedIn === null) return null;
   if (!loggedIn) return <LoginPage onLogin={() => setLoggedIn(true)} />;
@@ -96,7 +98,9 @@ export default function App() {
       <RecoveryKeyGate />
       <BrowserRouter>
         <Routes>
-          <Route element={<AppShell onLogout={handleLogout} />}>
+          <Route
+            element={<AppShell onLogout={() => forgetSession(setLoggedIn)} />}
+          >
             <Route path="/" element={<HomePage />} />
             <Route path="/app/:instanceName" element={<AppDetailPage />} />
             <Route path="/add" element={<AppsPage />} />

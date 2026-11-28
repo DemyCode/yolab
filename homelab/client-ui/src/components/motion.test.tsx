@@ -37,13 +37,19 @@ function motion({ getAnimations = true } = {}) {
   return anims;
 }
 
-function placed() {
+const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+function placedBy(stepX: number, stepY: number) {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
     function (this: HTMLElement) {
-      const top = [...(this.parentElement?.children ?? [])].indexOf(this) * 10;
-      return { left: 0, top } as DOMRect;
+      const i = [...(this.parentElement?.children ?? [])].indexOf(this);
+      return { left: i * stepX, top: i * stepY } as DOMRect;
     },
   );
+}
+
+function placed() {
+  placedBy(0, 10);
 }
 
 function reducedMotion() {
@@ -152,17 +158,154 @@ describe("AnimatedList with animation", () => {
   });
 });
 
+describe("AnimatedList motion", () => {
+  it("fades a new row up into place with the shared easing", () => {
+    const anims = motion();
+    const { rerender } = render(list(["a"]));
+    rerender(list(["a", "b"]));
+    expect(anims[0].keyframes).toEqual([
+      { opacity: 0, transform: "translateY(6px) scale(0.98)" },
+      { opacity: 1, transform: "none" },
+    ]);
+    expect(anims[0].options).toEqual({ duration: 260, easing: EASE });
+  });
+
+  it("fades a removed row out by shrinking it a little", () => {
+    const anims = motion();
+    const { rerender } = render(list(["a", "b"]));
+    rerender(list(["a"]));
+    expect(anims[0].keyframes).toEqual([
+      { opacity: 1, transform: "scale(1)" },
+      { opacity: 0, transform: "scale(0.96)" },
+    ]);
+    expect(anims[0].options).toEqual({
+      duration: 200,
+      easing: EASE,
+      fill: "forwards",
+    });
+  });
+
+  it("slides the rows below a dropped row up into its place", () => {
+    const anims = motion();
+    placed();
+    const { container, rerender } = render(<div>{list(["a", "b", "c"])}</div>);
+    rerender(<div>{list(["a", "c"])}</div>);
+    act(() => anims[0].onfinish!());
+    expect(shown(container)).toEqual(["a", "c"]);
+    expect(
+      anims.slice(1).map((a) => [a.el.textContent, a.keyframes, a.options]),
+    ).toEqual([
+      [
+        "c",
+        [{ transform: "translate(0px, 10px)" }, { transform: "none" }],
+        { duration: 320, easing: EASE },
+      ],
+    ]);
+  });
+
+  it("slides a row that moved sideways by a single pixel", () => {
+    const anims = motion();
+    placedBy(1, 0);
+    const { rerender } = render(<div>{list(["a", "b"])}</div>);
+    rerender(<div>{list(["b", "a"])}</div>);
+    expect(anims.map((a) => [a.el.textContent, a.keyframes[0]])).toEqual([
+      ["b", { transform: "translate(1px, 0px)" }],
+      ["a", { transform: "translate(-1px, 0px)" }],
+    ]);
+  });
+
+  it("slides a row that moved down by a single pixel", () => {
+    const anims = motion();
+    placedBy(0, 1);
+    const { rerender } = render(<div>{list(["a", "b"])}</div>);
+    rerender(<div>{list(["b", "a"])}</div>);
+    expect(anims.map((a) => [a.el.textContent, a.keyframes[0]])).toEqual([
+      ["b", { transform: "translate(0px, 1px)" }],
+      ["a", { transform: "translate(0px, -1px)" }],
+    ]);
+  });
+
+  it("drops only the row whose fade finished, while another still fades", () => {
+    const anims = motion();
+    const { container, rerender } = render(list(["a", "b", "c"]));
+    rerender(list(["a"]));
+    expect(anims.map((a) => a.el.textContent)).toEqual(["b", "c"]);
+    act(() => anims[0].onfinish!());
+    expect(shown(container)).toEqual(["a", "c"]);
+    expect(container.querySelector("[data-leaving]")?.textContent).toBe("c");
+  });
+
+  it("fades each new row in only once", () => {
+    const anims = motion();
+    const { rerender } = render(list(["a"]));
+    rerender(list(["a", "b"]));
+    rerender(list(["a", "b", "c"]));
+    expect(anims.map((a) => a.el.textContent)).toEqual(["b", "c"]);
+  });
+
+  it("fades a row out again when it leaves a second time", () => {
+    const anims = motion();
+    const { container, rerender } = render(list(["a", "b"]));
+    rerender(list(["a"]));
+    rerender(list(["a", "b"]));
+    rerender(list(["a"]));
+    expect(anims).toHaveLength(2);
+    act(() => anims[1].onfinish!());
+    expect(shown(container)).toEqual(["a"]);
+  });
+
+  it("a row that comes back after its fade finished has no fade to stop", () => {
+    const anims = motion();
+    const getAnimations = vi.fn(() => []);
+    proto.getAnimations = getAnimations;
+    const { container, rerender } = render(list(["a", "b"]));
+    rerender(list(["a"]));
+    act(() => anims[0].onfinish!());
+    rerender(list(["a", "b"]));
+    expect(shown(container)).toEqual(["a", "b"]);
+    expect(getAnimations).not.toHaveBeenCalled();
+  });
+
+  it("forgets where a dropped row was, so it does not slide in from there", () => {
+    const anims = motion();
+    placed();
+    const { container, rerender } = render(<div>{list(["a", "b"])}</div>);
+    rerender(<div>{list(["a"])}</div>);
+    act(() => anims[0].onfinish!());
+    rerender(<div>{list(["a", "b"])}</div>);
+    expect(shown(container)).toEqual(["a", "b"]);
+    expect(anims).toHaveLength(1);
+  });
+
+  it("keys rows with the newest keyOf it was given", () => {
+    motion();
+    const { container, rerender } = render(
+      <AnimatedList items={["a1"]} keyOf={(s) => s[0]} itemClassName="row">
+        {(s) => s}
+      </AnimatedList>,
+    );
+    rerender(
+      <AnimatedList items={["a2"]} keyOf={(s) => s} itemClassName="row">
+        {(s) => s}
+      </AnimatedList>,
+    );
+    expect(shown(container)).toEqual(["a1", "a2"]);
+    expect(container.querySelector("[data-leaving]")?.textContent).toBe("a1");
+  });
+});
+
 describe("RollingNumber", () => {
-  function frames() {
+  function frames(startAt = 0) {
     const queue: FrameRequestCallback[] = [];
     vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) =>
       queue.push(cb),
     );
     const cancel = vi.fn();
     vi.stubGlobal("cancelAnimationFrame", cancel);
-    vi.spyOn(performance, "now").mockReturnValue(0);
+    vi.spyOn(performance, "now").mockReturnValue(startAt);
     return {
       cancel,
+      pending: () => queue.length,
       run(at: number) {
         const cb = queue.shift()!;
         act(() => cb(at));
@@ -184,6 +327,31 @@ describe("RollingNumber", () => {
     expect(mid).toBeLessThan(100);
     f.run(700);
     expect(container.textContent).toBe("100");
+  });
+
+  it("rolls by the time passed since it started, not by the clock", () => {
+    const f = frames(1000);
+    const { container, rerender } = render(<RollingNumber value={0} />);
+    rerender(<RollingNumber value={100} />);
+    f.run(1350);
+    expect(container.textContent).toBe("88");
+  });
+
+  it("lands on the value at the end of its time and asks for no more frames", () => {
+    const f = frames();
+    const { container, rerender } = render(<RollingNumber value={0} />);
+    rerender(<RollingNumber value={100} />);
+    f.run(700);
+    expect(container.textContent).toBe("100");
+    expect(f.pending()).toBe(0);
+  });
+
+  it("rolls from the value it showed before, not from zero", () => {
+    const f = frames();
+    const { container, rerender } = render(<RollingNumber value={100} />);
+    rerender(<RollingNumber value={200} />);
+    f.run(350);
+    expect(container.textContent).toBe("188");
   });
 
   it("does nothing when the value did not change", () => {
@@ -290,6 +458,42 @@ describe("Collapse", () => {
     expect(screen.getByText("inside")).toBeTruthy();
   });
 
+  it("opens to its full height with the shared easing", () => {
+    const anims = motion();
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(120);
+    const { rerender } = render(
+      <Collapse open={false}>
+        <p>inside</p>
+      </Collapse>,
+    );
+    rerender(
+      <Collapse open>
+        <p>inside</p>
+      </Collapse>,
+    );
+    expect(anims[0].keyframes).toEqual([
+      { height: "0px", opacity: 0 },
+      { height: "120px", opacity: 1 },
+    ]);
+    expect(anims[0].options).toEqual({ duration: 260, easing: EASE });
+  });
+
+  it("closes at once in a place with no DOM elements to animate", () => {
+    const { container, rerender } = render(
+      <Collapse open>
+        <p>inside</p>
+      </Collapse>,
+    );
+    vi.stubGlobal("Element", undefined);
+    rerender(
+      <Collapse open={false}>
+        <p>inside</p>
+      </Collapse>,
+    );
+    vi.unstubAllGlobals();
+    expect(container.innerHTML).toBe("");
+  });
+
   it("stops a running animation before starting the next", () => {
     const anims = motion();
     const { rerender } = render(
@@ -326,6 +530,17 @@ describe("Swap", () => {
     );
     expect(anims).toHaveLength(1);
     expect(container.firstElementChild!.className).toBe("s");
+  });
+
+  it("fades its new content up into place with the shared easing", () => {
+    const anims = motion();
+    const { rerender } = render(<Swap id="a">A</Swap>);
+    rerender(<Swap id="b">B</Swap>);
+    expect(anims[0].keyframes).toEqual([
+      { opacity: 0, transform: "translateY(3px)" },
+      { opacity: 1, transform: "none" },
+    ]);
+    expect(anims[0].options).toEqual({ duration: 260, easing: EASE });
   });
 
   it("just swaps without animation", () => {

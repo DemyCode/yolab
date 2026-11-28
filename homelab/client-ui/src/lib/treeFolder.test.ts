@@ -352,3 +352,52 @@ describe("tree folder edge cases", () => {
     expect(warn).toHaveBeenCalledOnce();
   });
 });
+
+describe("ranking suggestions", () => {
+  it("puts a folder that starts with what was typed before a shorter one that only contains it", () => {
+    expect(rankFolders(["xab", "abzzzz"], "ab")).toEqual(["abzzzz", "xab"]);
+  });
+
+  it("puts a folder that contains what was typed before a shorter one that only has its letters", () => {
+    expect(rankFolders(["axb", "xxxab"], "ab")).toEqual(["xxxab", "axb"]);
+  });
+
+  it("puts a better match first even when its name sorts later", () => {
+    expect(rankFolders(["aab", "abzzzz"], "ab")).toEqual(["abzzzz", "aab"]);
+  });
+
+  it("puts the shorter of two equal matches first even when its name sorts later", () => {
+    expect(rankFolders(["abzz", "ac"], "a")).toEqual(["ac", "abzz"]);
+  });
+
+  it("orders equal matches of the same length by name", () => {
+    expect(rankFolders(["ab", "aa"], "a")).toEqual(["aa", "ab"]);
+  });
+
+  it("never counts an empty name as a folder that is there", () => {
+    expect(folderIn(["", "a"], "")).toBe(false);
+  });
+});
+
+describe("reading the chart's folder pattern", () => {
+  it("offers any folder when the pattern is not text", () => {
+    expect(folderAllowed(5, "/")).toBe(true);
+  });
+
+  it("offers any folder when the pattern is empty", () => {
+    expect(folderAllowed("", "/")).toBe(true);
+  });
+
+  it("reads the pattern with unicode rules", () => {
+    expect(folderAllowed("^.$", "😀")).toBe(true);
+  });
+
+  it("names the pattern it could not read", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    folderAllowed("(", "x");
+    expect(warn).toHaveBeenCalledWith(
+      "the chart's folder pattern ( is not one the browser reads",
+      expect.any(SyntaxError),
+    );
+  });
+});

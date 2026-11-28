@@ -229,8 +229,8 @@ function UsageSection({ imagesBytes }: { imagesBytes: number }) {
   const catalog = useApi<CatalogApp[]>("catalog", "/api/apps/catalog");
   const rows = usageRows(
     usage.data,
-    apps.data ?? [],
-    catalog.data ?? [],
+    apps.data ?? Array.of<AppInfo>(),
+    catalog.data ?? Array.of<CatalogApp>(),
     imagesBytes,
   );
   const largest = rows[0]?.bytes ?? 0;
@@ -383,7 +383,7 @@ function DiskRow({
     disk.message || (vdisk?.state === "error" ? vdisk.status : "");
 
   async function toggle() {
-    const next = isOn ? "OFF" : "ON";
+    const next = desiredOf(!isOn);
     if (switchNeedsConfirm(next, disk, state, Boolean(vdisk)) && !confirm) {
       setConfirm(true);
       return;
@@ -449,9 +449,7 @@ function DiskRow({
             />
             <span
               className={
-                meta.tone === "idle" || meta.tone === "ok"
-                  ? "text-fg-muted"
-                  : TONE_TEXT[meta.tone]
+                meta.tone === "idle" ? "text-fg-muted" : TONE_TEXT[meta.tone]
               }
             >
               <Swap id={meta.label}>{meta.label}</Swap>
@@ -518,25 +516,15 @@ function DiskRow({
   );
 }
 
+function desiredOf(on: boolean): DiskInfo["desired"] {
+  return on ? "ON" : "OFF";
+}
+
 function placeholderDisk(v: VdiskInfo): DiskInfo {
   return {
     id: v.disk_id,
-    device: "",
-    model: "",
-    size_bytes: 0,
-    is_loop: false,
-    is_virtual: true,
-    is_our_osd: false,
-    foreign_ceph: false,
-    osd_id: null,
-    desired: v.state === "removing" ? "OFF" : "ON",
-    connected: false,
-    has_partitions: false,
-    mounted: false,
-    phase: "",
-    message: "",
-    attempts: 0,
-  };
+    desired: desiredOf(v.state !== "removing"),
+  } as DiskInfo;
 }
 
 function AddVirtualDisk({
@@ -555,7 +543,7 @@ function AddVirtualDisk({
     open ? "storage-vdisk-offers" : null,
     "/api/vdisks/offers",
   );
-  const node = picked || nodes[0] || "";
+  const node = picked || nodes[0];
 
   async function add() {
     setBusy(true);
@@ -668,7 +656,7 @@ function DisksSection({
 }: {
   disks: Record<string, DiskInfo[]> | undefined;
   vdisks: VdiskInfo[];
-  osds: Osd[];
+  osds: Osd[] | undefined;
   loading: boolean;
   onChanged: () => void;
 }) {
@@ -682,7 +670,6 @@ function DisksSection({
     }
   }
   const nodes = Object.keys(listed).sort();
-  const storageNodes = disks ? Object.keys(disks).sort() : [];
   const present: [string, DiskInfo][] = [];
   const past: [string, DiskInfo][] = [];
   for (const node of nodes) {
@@ -693,14 +680,11 @@ function DisksSection({
     }
   }
   const multiNode = nodes.length > 1;
-  const firsts = new Set(
-    nodes.flatMap((node) => {
-      const first = present.find(([n]) => n === node);
-      return first ? [`${node}/${first[1].id}`] : [];
-    }),
-  );
-  const osdFor = (disk: DiskInfo) =>
-    disk.osd_id === null ? undefined : osds.find((o) => o.id === disk.osd_id);
+  const firstOf = new Map<string, string>();
+  for (const [node, disk] of present) {
+    if (!firstOf.has(node)) firstOf.set(node, disk.id);
+  }
+  const osdFor = (disk: DiskInfo) => osds?.find((o) => o.id === disk.osd_id);
 
   return (
     <Section title="Disks">
@@ -727,7 +711,7 @@ function DisksSection({
           >
             {([node, disk]) => (
               <>
-                {multiNode && firsts.has(`${node}/${disk.id}`) && (
+                {multiNode && firstOf.get(node) === disk.id && (
                   <p className="bg-surface-2 px-5 py-1.5 text-xs font-medium text-fg-muted">
                     {node}
                   </p>
@@ -769,10 +753,17 @@ function DisksSection({
           )}
         </>
       )}
-      {disks && <AddVirtualDisk nodes={storageNodes} onChanged={onChanged} />}
+      {disks && (
+        <AddVirtualDisk
+          nodes={Object.keys(disks).sort()}
+          onChanged={onChanged}
+        />
+      )}
     </Section>
   );
 }
+
+const UNIT: Record<Domain, string> = { osd: "disk", host: "machine" };
 
 function ProtectionSection({
   policy,
@@ -794,9 +785,9 @@ function ProtectionSection({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  const osds = overview?.osds ?? [];
-  const disks = placesFor(osds, "osd");
-  const machines = placesFor(osds, "host");
+  const [disks, machines] = (Object.keys(UNIT) as Domain[]).map((d) =>
+    overview ? placesFor(overview.osds, d) : 0,
+  );
   const places = domain === "osd" ? disks : machines;
   const changed = size !== saved.size || domain !== saved.failure_domain;
   const estimate =
@@ -804,7 +795,7 @@ function ProtectionSection({
       ? estimateChange(overview.space, size, places)
       : null;
   const line = protectionLine(policy.target);
-  const unit = domain === "osd" ? "disk" : "machine";
+  const unit = UNIT[domain];
   const maxCopies = Math.max(3, saved.size, size);
 
   function reset() {
@@ -1000,6 +991,8 @@ function TechnicalBody({
       api.get<{ username: string; password: string }>("/api/ceph/dashboard"),
   );
   const [reveal, setReveal] = useState(false);
+  const shown =
+    status.data?.text ?? (status.error ? status.error : "Asking Ceph…");
 
   return (
     <div className="space-y-5 pt-1">
@@ -1024,9 +1017,8 @@ function TechnicalBody({
           </div>
         </div>
         <pre className="max-h-80 overflow-auto rounded-control bg-surface-2 p-3 font-mono text-xs leading-relaxed text-fg">
-          <Swap id={status.data?.text ?? status.error ?? ""} className="block">
-            {status.data?.text ??
-              (status.error ? status.error : "Asking Ceph…")}
+          <Swap id={shown} className="block">
+            {shown}
           </Swap>
         </pre>
       </div>
@@ -1254,7 +1246,7 @@ export function StoragePage() {
       <DisksSection
         disks={disksRes.data}
         vdisks={vdisksRes.data ?? []}
-        osds={overview?.osds ?? []}
+        osds={overview?.osds}
         loading={disksRes.loading}
         onChanged={refreshAll}
       />

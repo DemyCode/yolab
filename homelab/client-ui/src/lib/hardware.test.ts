@@ -85,3 +85,9 @@ describe("hardware labels for every accelerator", () => {
     ).toBe("riscv64");
   });
 });
+
+describe("a machine with a video-only GPU next to a compute GPU", () => {
+  it("names the compute GPU, which is what apps run on", () => {
+    expect(hardwareLabel({ ...machine, video_gpu: true })).toBe("NVIDIA GPU");
+  });
+});

@@ -121,7 +121,6 @@ export function AppAccess({
         `/api/apps/${instanceName}/scan-outputs`,
       );
       setOutputs(r.outputs);
-      setFailed(false);
     } catch {
       setFailed(true);
     } finally {
@@ -135,9 +134,7 @@ export function AppAccess({
       api
         .get<OutputsResponse>(`/api/apps/${instanceName}/outputs`)
         .then((r) => {
-          if (!live) return;
-          setOutputs(r.outputs);
-          setFailed(false);
+          if (live) setOutputs(r.outputs);
         })
         .catch(() => {
           if (live) setFailed(true);

@@ -158,7 +158,7 @@ fn filled_by_install(namespace: &str, snapshot_id: &str, choices: rf::Choices) -
     set
 }
 
-async fn record_done(client: &Client, id: &str, result: &anyhow::Result<bool>) {
+async fn record_done<T>(client: &Client, id: &str, result: &anyhow::Result<T>) {
     let finished_at = Utc::now().to_rfc3339();
     let error = result.as_ref().err().map(|e| e.to_string());
     patch_set(client, id, |s| {
@@ -710,11 +710,7 @@ impl BackupPayload {
             .await?;
         let fill = self.fill_volumes_inner(b, dest_namespace, release, folders);
         let outcome = ops::drive::<RestoreSet, _>(RESTORES, &b.kube, &id, fill).await;
-        let recorded = match &outcome {
-            Ok(_) => Ok(!self.volumes.is_empty()),
-            Err(e) => Err(anyhow::anyhow!("{e}")),
-        };
-        record_done(&b.kube, &id, &recorded).await;
+        record_done(&b.kube, &id, &outcome).await;
         outcome
     }
 

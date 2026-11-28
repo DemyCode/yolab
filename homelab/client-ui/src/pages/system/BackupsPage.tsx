@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Banner, Skeleton } from "@/components/ui/feedback";
@@ -99,12 +99,14 @@ export function BackupsPage() {
   );
   const catalog = useApi<CatalogApp[]>("catalog", "/api/apps/catalog");
   const now = useNow(60_000);
-  const [recoveryKey, setRecoveryKey] = useState<string | null>(null);
-  const [recoveryMandatory, setRecoveryMandatory] = useState(false);
+  const [recovery, setRecovery] = useState<{
+    key: string;
+    mandatory: boolean;
+  } | null>(null);
   const [enabling, setEnabling] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const showRecoveryKey = useCallback(async (mandatory: boolean) => {
+  async function showRecoveryKey(mandatory: boolean) {
     setError(null);
     try {
       const data = await api.get<{
@@ -115,14 +117,13 @@ export function BackupsPage() {
         setError("There is no recovery key on this server yet.");
         return;
       }
-      setRecoveryKey(data.recovery_key);
-      setRecoveryMandatory(mandatory);
+      setRecovery({ key: data.recovery_key, mandatory });
     } catch (e) {
       setError(
         e instanceof Error ? e.message : "The recovery key could not be read.",
       );
     }
-  }, []);
+  }
 
   async function enable() {
     setEnabling(true);
@@ -152,16 +153,16 @@ export function BackupsPage() {
 
   return (
     <div className="max-w-3xl">
-      {recoveryKey && (
+      {recovery && (
         <RecoveryKeyOverlay
-          recoveryKey={recoveryKey}
-          mandatory={recoveryMandatory}
+          recoveryKey={recovery.key}
+          mandatory={recovery.mandatory}
           onAcknowledge={
-            recoveryMandatory
+            recovery.mandatory
               ? () => api.post("/api/backups/recovery-key/ack")
               : undefined
           }
-          onClose={() => setRecoveryKey(null)}
+          onClose={() => setRecovery(null)}
         />
       )}
 

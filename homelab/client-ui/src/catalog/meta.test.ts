@@ -90,6 +90,22 @@ describe("groupLabel", () => {
     for (const g of GROUPS) expect(groupLabel(g.id)).toBe(g.label);
   });
 
+  it("gives every group the name its chip shows", () => {
+    expect(GROUPS.map((g) => g.label)).toEqual([
+      "Photos",
+      "Films & TV",
+      "Music & Books",
+      "Files & Documents",
+      "Notes & Planning",
+      "Reading",
+      "Money & Passwords",
+      "Home & Family",
+      "Website & Chat",
+      "Tools",
+      "Developer",
+    ]);
+  });
+
   it("says Other rather than nothing for a group it does not know", () => {
     expect(groupLabel("does-not-exist")).toBe("Other");
   });

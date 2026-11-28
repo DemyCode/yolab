@@ -63,3 +63,16 @@ describe("the choices sent with a restore", () => {
     ).toBe("replace");
   });
 });
+
+describe("how each choice reads", () => {
+  it("names every choice in plain words", () => {
+    expect(dataOptions(data, "in-place")).toEqual([
+      { value: "replace", label: "Replace it with the backup" },
+      { value: "use", label: "Keep it as it is now" },
+    ]);
+    expect(dataOptions(data, "reinstall")).toEqual([
+      { value: "restore", label: "Bring it back from the backup" },
+      { value: "empty", label: "Start it empty" },
+    ]);
+  });
+});

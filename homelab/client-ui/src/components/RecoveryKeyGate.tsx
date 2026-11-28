@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { api } from "@/lib/api";
+import { useResource } from "@/lib/useResource";
 import { RecoveryKeyOverlay } from "@/components/RecoveryKeyOverlay";
 
 type RecoveryKeyStatus = {
@@ -8,33 +9,23 @@ type RecoveryKeyStatus = {
   acknowledged?: boolean;
 };
 
+const fetchStatus = () =>
+  api.get<RecoveryKeyStatus>("/api/backups/recovery-key");
+
 export function RecoveryKeyGate() {
-  const [key, setKey] = useState<string | null>(null);
+  const status = useResource("recovery-key-gate", fetchStatus);
+  const [closed, setClosed] = useState(false);
+  const data = status.data;
 
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .get<RecoveryKeyStatus>("/api/backups/recovery-key")
-      .then((data) => {
-        if (cancelled) return;
-        if (data.configured && data.recovery_key && !data.acknowledged) {
-          setKey(data.recovery_key);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  if (!key) return null;
+  if (closed || !data?.configured || !data.recovery_key || data.acknowledged)
+    return null;
 
   return (
     <RecoveryKeyOverlay
-      recoveryKey={key}
+      recoveryKey={data.recovery_key}
       mandatory
       onAcknowledge={() => api.post("/api/backups/recovery-key/ack")}
-      onClose={() => setKey(null)}
+      onClose={() => setClosed(true)}
     />
   );
 }

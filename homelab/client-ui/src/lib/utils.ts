@@ -6,14 +6,14 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function webHref(value: string | null | undefined): string | null {
-  if (!value) return null;
+  const text = String(value);
   let parsed: URL;
   try {
-    parsed = new URL(value);
+    parsed = new URL(text);
   } catch {
     return null;
   }
   return parsed.protocol === "https:" || parsed.protocol === "http:"
-    ? value
+    ? text
     : null;
 }

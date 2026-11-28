@@ -645,3 +645,91 @@ describe("storage wording edge cases", () => {
     ]);
   });
 });
+
+describe("formatCephBytes at every scale", () => {
+  it("shows nothing stored as zero bytes", () => {
+    expect(formatCephBytes(0)).toBe("0 B");
+  });
+
+  it("shows whole bytes below a kibibyte", () => {
+    expect(formatCephBytes(500)).toBe("500 B");
+    expect(formatCephBytes(1.5)).toBe("2 B");
+  });
+
+  it("names mebibytes and pebibytes", () => {
+    expect(formatCephBytes(5 * 1024 ** 2)).toBe("5 MiB");
+    expect(formatCephBytes(2 * 1024 ** 5)).toBe("2 PiB");
+  });
+
+  it("stays in pebibytes beyond the largest unit", () => {
+    expect(formatCephBytes(3 * 1024 ** 6)).toBe("3072 PiB");
+  });
+
+  it("keeps three significant figures with at most one decimal", () => {
+    expect(formatCephBytes(1.375 * 1024 ** 4)).toBe("1.4 TiB");
+    expect(formatCephBytes(50.5 * 1024)).toBe("50.5 KiB");
+    expect(formatCephBytes(150.55 * 1024)).toBe("151 KiB");
+  });
+});
+
+describe("statusLine counts only disks holding data", () => {
+  it("leaves out a disk and its machine while they hold nothing", () => {
+    const o = overview({
+      osds: [
+        osd({ id: 0 }),
+        osd({ id: 1, host: "node2" }),
+        osd({ id: 2, host: "node3", weight: 0 }),
+      ],
+    });
+    expect(statusLine(o, target())?.text).toBe(
+      "Healthy · 2 copies of everything · 2 disks · 2 machines",
+    );
+  });
+});
+
+describe("pickBanner wording", () => {
+  const base = {
+    error: null,
+    movementBlocked: false,
+    overview: overview(),
+    copies: 2,
+  };
+
+  it("a single copy is no alarm while every disk answers", () => {
+    expect(pickBanner({ ...base, copies: 1 })).toBeNull();
+  });
+
+  it("names one offline disk with no second copy in the singular", () => {
+    const o = overview({ osds: [osd(), osd({ id: 1, up: false })] });
+    expect(pickBanner({ ...base, overview: o, copies: 1 })).toMatchObject({
+      body: expect.stringContaining("Whatever was on that disk is not"),
+    });
+  });
+
+  it("says how many copies keep serving the files of an offline disk", () => {
+    const o = overview({ osds: [osd(), osd({ id: 1, up: false })] });
+    expect(pickBanner({ ...base, overview: o })).toEqual({
+      tone: "warning",
+      title: "A disk is offline",
+      body: "Your files are still there — they are stored 2 times, so the other copies are serving them. If the disk does not come back, switch it off below and YoLab will rebuild the missing copies on the disks that remain.",
+    });
+  });
+
+  it("talks about one unfinished disk in the singular", () => {
+    const o = overview({ osds: [osd(), osd({ id: 1, up: false, host: "" })] });
+    expect(pickBanner({ ...base, overview: o })).toMatchObject({
+      body: "One disk started being added and never finished, so nothing is stored on it yet. Switch it off and on again to retry. Nothing is at risk.",
+    });
+  });
+});
+
+describe("estimateChange edge cases", () => {
+  it("counts every kind of stored data in the cost of a copy", () => {
+    const e = estimateChange(space({ other_bytes: 10 * GiB }), 3, 3);
+    expect(e.extraNeeded).toBe(60 * GiB);
+  });
+
+  it("a change that needs nothing fits even on full disks", () => {
+    expect(estimateChange(space({ free_bytes: 0 }), 1, 3).fit).toBe("ok");
+  });
+});

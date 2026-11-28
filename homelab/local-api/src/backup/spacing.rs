@@ -10,7 +10,7 @@ pub(crate) fn doubling_cost(times: &[i64]) -> f64 {
     let off: Vec<f64> = newest_first
         .windows(2)
         .enumerate()
-        .map(|(k, w)| ((w[0] - w[1]).max(1) as f64).log2() - (k + 1) as f64)
+        .map(|(k, w)| ((w[0] - w[1]).max(1) as f64).log2() - k as f64)
         .collect();
     if off.is_empty() {
         return 0.0;
@@ -280,6 +280,28 @@ mod tests {
             0.0,
             "one gap has nothing to double"
         );
+    }
+
+    #[test]
+    fn costs_a_rounding_error_apart_are_a_tie_broken_by_reaching_further_back() {
+        let near = Scored {
+            cost: 1.0,
+            oldest: -5,
+            picked: vec![0, 1],
+        };
+        let far = Scored {
+            cost: 1.0 + 1e-12,
+            oldest: -9,
+            picked: vec![0, 2],
+        };
+        assert_eq!(better(&near, &far), Ordering::Greater);
+        assert_eq!(better(&far, &near), Ordering::Less);
+        let worse = Scored {
+            cost: 1.5,
+            oldest: -9,
+            picked: vec![0, 2],
+        };
+        assert_eq!(better(&near, &worse), Ordering::Less);
     }
 
     #[test]

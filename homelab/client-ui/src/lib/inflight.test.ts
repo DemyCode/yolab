@@ -78,3 +78,24 @@ describe("forgetPending", () => {
     expect(calls).toBe(2);
   });
 });
+
+describe("a refresh that overtakes an older request", () => {
+  it("stays the one later polls join after the older request answers", async () => {
+    const old = deferred<string>();
+    const fresh = deferred<string>();
+    void joinOrStart("nodes", () => old.promise);
+    const refreshed = startFresh("nodes", () => fresh.promise);
+    old.resolve("before");
+    await old.promise;
+    await Promise.resolve();
+    let calls = 0;
+    const joined = joinOrStart("nodes", async () => {
+      calls++;
+      return "another";
+    });
+    expect(calls).toBe(0);
+    fresh.resolve("after");
+    expect(await joined).toBe("after");
+    expect(await refreshed).toBe("after");
+  });
+});

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MAX_AGE_MS, forgetAll, recall, remember } from "./localCache";
+import { MAX_AGE_MS, forget, forgetAll, recall, remember } from "./localCache";
 
 describe("localCache", () => {
   beforeEach(() => {
@@ -132,5 +132,89 @@ describe("localCache without working storage", () => {
       throw new Error("blocked");
     });
     expect(recall("k")).toBeNull();
+  });
+});
+
+describe("localCache lifetimes", () => {
+  const week = 7 * 24 * 60 * 60 * 1000;
+  const raw = (key: string) => localStorage.getItem(`yolab:cache:v1:${key}`);
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps a value for exactly a week", () => {
+    remember("apps", ["a"], 0);
+    expect(recall("apps", week)?.data).toEqual(["a"]);
+  });
+
+  it("removes a value older than a week from localStorage too", () => {
+    remember("apps", ["a"], 0);
+    expect(recall("apps", week + 1)).toBeNull();
+    expect(raw("apps")).toBeNull();
+  });
+
+  it("lets a value saved at the same moment replace the one before", () => {
+    remember("apps", ["first"], 5);
+    remember("apps", ["second"], 5);
+    expect(recall("apps", 6)?.data).toEqual(["second"]);
+  });
+
+  it("prefers what it holds in memory over what localStorage says", () => {
+    remember("apps", ["memory"], 1);
+    localStorage.setItem(
+      "yolab:cache:v1:apps",
+      JSON.stringify({ data: ["disk"], savedAt: 1 }),
+    );
+    expect(recall("apps", 2)?.data).toEqual(["memory"]);
+  });
+
+  it("keeps what it read from localStorage in memory", () => {
+    localStorage.setItem(
+      "yolab:cache:v1:apps",
+      JSON.stringify({ data: ["disk"], savedAt: 1 }),
+    );
+    expect(recall("apps", 2)?.data).toEqual(["disk"]);
+    localStorage.clear();
+    expect(recall("apps", 2)?.data).toEqual(["disk"]);
+  });
+
+  it("forgets one key from memory and from localStorage", () => {
+    remember("apps", ["a"], 1);
+    remember("disks", ["d"], 1);
+    expect(forget("apps")).toBe(true);
+    expect(raw("apps")).toBeNull();
+    expect(recall("apps", 2)).toBeNull();
+    expect(recall("disks", 2)?.data).toEqual(["d"]);
+  });
+
+  it("says when localStorage would not let go of a key, and still forgets it in memory", () => {
+    remember("apps", ["a"], 1);
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    expect(forget("apps")).toBe(false);
+    vi.restoreAllMocks();
+    localStorage.clear();
+    expect(recall("apps", 2)).toBeNull();
+  });
+
+  it("drops the older stored value when a newer one cannot be stored", () => {
+    remember("apps", ["old"], 1);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    remember("apps", ["new"], 2);
+    expect(raw("apps")).toBeNull();
+    expect(recall("apps", 3)?.data).toEqual(["new"]);
+  });
+
+  it("says whether localStorage could be cleared", () => {
+    remember("apps", ["a"], 1);
+    expect(forgetAll()).toBe(true);
+    expect(raw("apps")).toBeNull();
+    vi.stubGlobal("localStorage", undefined);
+    expect(forgetAll()).toBe(false);
   });
 });

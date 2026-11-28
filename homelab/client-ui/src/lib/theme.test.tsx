@@ -95,3 +95,28 @@ describe("the theme", () => {
     unmount();
   });
 });
+
+describe("asking the system", () => {
+  it("only ever asks whether the system prefers dark", () => {
+    systemDark(false);
+    initTheme();
+    renderHook(() => useTheme());
+    const asked = vi.mocked(window.matchMedia).mock.calls.map(([q]) => q);
+    expect(asked.length).toBeGreaterThan(1);
+    expect(new Set(asked)).toEqual(new Set(["(prefers-color-scheme: dark)"]));
+  });
+
+  it("listens for the system changing and stops listening once a theme is picked", () => {
+    const system = systemDark(false);
+    const { result } = renderHook(() => useTheme());
+    expect(system.mq.addEventListener).toHaveBeenCalledWith(
+      "change",
+      expect.any(Function),
+    );
+    act(() => result.current.setTheme("dark"));
+    expect(system.mq.removeEventListener).toHaveBeenCalledWith(
+      "change",
+      expect.any(Function),
+    );
+  });
+});
