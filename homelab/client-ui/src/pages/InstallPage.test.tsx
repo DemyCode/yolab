@@ -299,6 +299,21 @@ describe("InstallPage, a fresh install", () => {
     expect(where()).toBe("/app/gitea-x1y2");
   });
 
+  it("installs a service that has no settings with an empty config", async () => {
+    const server = serve({
+      "GET /api/apps/catalog": [gitea({ schema: { type: "object" } })],
+      "POST /api/apps/gitea": { instance_name: "gitea-x1y2" },
+    });
+    open("?step=settings");
+    await ready();
+    fireEvent.click(go());
+    await waitFor(() => expect(where()).toBe("/app/gitea-x1y2"));
+    expect(server.sent("POST", "/api/apps/gitea")[0].body).toEqual({
+      instance_name: "gitea",
+      config: {},
+    });
+  });
+
   it("says why the install did not start", async () => {
     const server = serve({
       "POST /api/apps/gitea": reply(409, '{"error":"name taken"}'),
