@@ -601,7 +601,7 @@ export function InstallPage() {
                   key={`${other.repo}/${other.id}`}
                   app={other}
                   count={
-                    installedApps.filter((a) => a.app_id === other.id).length
+                    (installedApps ?? []).filter((a) => a.app_id === other.id).length
                   }
                   stats={statsMap.get(other.id)}
                 />

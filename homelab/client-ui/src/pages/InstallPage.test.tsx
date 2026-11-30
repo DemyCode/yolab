@@ -209,6 +209,20 @@ describe("InstallPage, the overview", () => {
     expect(where()).toBe("/app/gitea");
   });
 
+  it("shows similar services as not installed until the running services are read", async () => {
+    serve({
+      "GET /api/apps/catalog": [
+        gitea({ collections: ["start-here"] }),
+        gitea({ id: "forgejo", name: "Forgejo", collections: ["start-here"] }),
+      ],
+      "GET /api/apps": never(),
+    });
+    open();
+    expect(await screen.findByText("Similar services")).toBeTruthy();
+    expect(screen.getByText("Forgejo")).toBeTruthy();
+    expect(screen.queryByText("Installed")).toBeNull();
+  });
+
   it("warns about a service from another source, without its community", async () => {
     serve({
       "GET /api/apps/catalog": [

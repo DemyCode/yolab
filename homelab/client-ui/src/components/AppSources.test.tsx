@@ -191,7 +191,7 @@ describe("AppSources refresh", () => {
   });
 
   it("counts no services from a catalog that could not be read", async () => {
-    const server = fakeServer({
+    fakeServer({
       "GET /api/apps/repos": [builtIn],
       "POST /api/apps/repos/sync": { a: { ok: false, charts: 2 } },
       "POST /api/apps/repos": undefined,
