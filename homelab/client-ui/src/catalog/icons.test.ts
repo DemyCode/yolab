@@ -1,8 +1,9 @@
 import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CATALOG_ICONS } from "./icons";
 
-const iconsDir = new URL("../../public/icons/", import.meta.url);
+const iconsDir = join(process.cwd(), "public/icons");
 const fileName = (path: string) => path.slice("/icons/".length);
 
 describe("CATALOG_ICONS", () => {
@@ -17,7 +18,7 @@ describe("CATALOG_ICONS", () => {
 
   it("names only icon files that ship with the UI", () => {
     const missing = Object.values(CATALOG_ICONS).filter(
-      (path) => !existsSync(new URL(fileName(path), iconsDir)),
+      (path) => !existsSync(join(iconsDir, fileName(path))),
     );
     expect(missing).toEqual([]);
   });
