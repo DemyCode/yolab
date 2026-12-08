@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useLayoutEffect, useState } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -84,7 +84,7 @@ export default function App() {
   const [chosen, setLoggedIn] = useState<boolean | null>(null);
   const loggedIn = chosen ?? session.data ?? null;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!loggedIn) return;
     setUnauthorizedHandler(() => forgetSession(setLoggedIn));
     return () => setUnauthorizedHandler(null);
