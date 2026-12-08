@@ -41,6 +41,8 @@
         )
         ++ lib.optional (!(lib.hasInfix "route replace fd00:1:0:0::/64 dev wg0" wg0Setup))
         "wg0 no longer routes YoLab's own address range through the tunnel, so packages cannot reach each other's public addresses from an IPv4-only home"
+        ++ lib.optional ((interfaces.wg0.mtu or null) != 1280)
+        "wg0 MTU is ${toString (if (interfaces.wg0.mtu or null) == null then "the WireGuard default 1420" else interfaces.wg0.mtu)}, not 1280: a home uplink that cannot carry 1420 plus tunnel overhead silently drops full-size replies, and the too-big error goes to the outer UDP socket, never to the app"
         ++ lib.concatLists (
           lib.mapAttrsToList (
             name: i:

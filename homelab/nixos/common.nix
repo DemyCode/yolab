@@ -134,6 +134,7 @@ in {
 
       wireguard.interfaces.wg0 = {
         ips = ["${s.tunnelCfg.sub_ipv6}/128"];
+        mtu = 1280;
         privateKey = s.tunnelCfg.wg_private_key;
         allowedIPsAsRoutes = false;
 
