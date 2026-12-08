@@ -35,7 +35,7 @@ spec:
       {{- include "authelia.oidc.clientInit" . | nindent 6 }}
       {{- include "yolab-common.privateAccessInit" . | nindent 6 }}
       - name: ollama-connections
-        image: ghcr.io/open-webui/open-webui:main@sha256:d6c085678f7e3f474aa2a92ac9831cb68759dcfd951de250ebbb37dac5cd0255
+        image: ghcr.io/open-webui/open-webui:main@sha256:e395a16445712837b23b3ac3a23b9c02040a06b0db9fb6a5b95e68893ee5ee6c
         imagePullPolicy: IfNotPresent
         command:
         - python3
@@ -82,7 +82,7 @@ spec:
           subPath: ollama
       {{- end }}
       - name: open-webui
-        image: ghcr.io/open-webui/open-webui:main@sha256:d6c085678f7e3f474aa2a92ac9831cb68759dcfd951de250ebbb37dac5cd0255
+        image: ghcr.io/open-webui/open-webui:main@sha256:e395a16445712837b23b3ac3a23b9c02040a06b0db9fb6a5b95e68893ee5ee6c
         imagePullPolicy: IfNotPresent
         command:
         - /bin/sh

@@ -32,7 +32,7 @@ spec:
       {{- include "yolab-common.gatewayContainers" . | nindent 6 }}
       {{- include "yolab-common.privateAccessContainers" . | nindent 6 }}
       - name: n8n
-        image: n8nio/n8n:latest@sha256:fabce3e9678a07d2dde83bd8f5124017f3ec457d0a3fc6b63bb4cec465d63861
+        image: n8nio/n8n:latest@sha256:711ef4abc9c40831af146ee4ee462761af299e24b204d05544f1f95acb325da2
         imagePullPolicy: IfNotPresent
         env:
           - name: N8N_PORT

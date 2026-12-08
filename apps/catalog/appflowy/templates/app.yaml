@@ -49,7 +49,7 @@ spec:
       containers:
       {{- include "yolab-common.gatewayContainers" . | nindent 6 }}
       - name: app
-        image: appflowyinc/appflowy_web:latest@sha256:c0cec44bb86af97696c104c80f9bf6f551bd546d2c12df75bb3747d5f52cf0fd
+        image: appflowyinc/appflowy_web:latest@sha256:ddd32a7103e1bd8711136628f6ac70ed69306d5cd2d8d8e3c3e7d81fc0327830
         imagePullPolicy: IfNotPresent
         readinessProbe:
           timeoutSeconds: 5
@@ -90,7 +90,7 @@ spec:
       initContainers:
       
       - name: prepare-database
-        image: pgvector/pgvector:pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
+        image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
         imagePullPolicy: IfNotPresent
         command:
         - /bin/sh
@@ -117,7 +117,7 @@ spec:
           value: postgres://appflowy:appflowy@postgres.{{ .Release.Namespace }}.svc.cluster.local:5432/appflowy
       containers:
       - name: cloud
-        image: appflowyinc/appflowy_cloud:latest@sha256:0a7ed5d3e8e5948b1b3f9a6e2e8001249fc0dd931b29336f750dedd7d72edf87
+        image: appflowyinc/appflowy_cloud:latest@sha256:43736df98cbe9cfb8c354e7f7310c08356abae78f888f12cfa7cf32b95462a3d
         imagePullPolicy: IfNotPresent
         readinessProbe:
           timeoutSeconds: 5
@@ -209,7 +209,7 @@ spec:
     spec:
       containers:
       - name: worker
-        image: appflowyinc/appflowy_worker:latest@sha256:c78cb5e422a97b00f96d690c7ba1177a9cdb96ffe5a2cd4acbadaa4add6dfd3d
+        image: appflowyinc/appflowy_worker:latest@sha256:6c94ce47f39c555c49479de6caf168d97186045abc7cc48427953c14ccfb1857
         imagePullPolicy: IfNotPresent
         env:
         - name: RUST_LOG
@@ -255,7 +255,7 @@ spec:
       {{- include "yolab-common.yolabEnvInit" . | nindent 6 }}
       containers:
       - name: gotrue
-        image: appflowyinc/gotrue:latest@sha256:93a657d44bc886899a0bd09e693e423c7be232c76315e4467d88bd86095297d5
+        image: appflowyinc/gotrue:latest@sha256:879b148dfe9e5f64201de1dd5d2177b1aed929795708696c526cba519109a8a0
         imagePullPolicy: IfNotPresent
         readinessProbe:
           timeoutSeconds: 5
@@ -352,7 +352,7 @@ spec:
     spec:
       containers:
       - name: minio
-        image: cgr.dev/chainguard/minio:latest@sha256:e9cf6b99c226e9539ed0f14b6f00e37b07da153c7ba1f4f8709c807574b471ec
+        image: cgr.dev/chainguard/minio:latest@sha256:b76ffa2ab2e8ce1e2616995370c6c512c8acca40643f3c4240be6b1a67ae504c
         imagePullPolicy: IfNotPresent
         securityContext:
           runAsUser: 0
@@ -419,7 +419,7 @@ spec:
     spec:
       containers:
       - name: postgres
-        image: pgvector/pgvector:pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
+        image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
         imagePullPolicy: IfNotPresent
         readinessProbe:
           timeoutSeconds: 5

@@ -1,6 +1,6 @@
 {{- define "media-stack.arrKeys" -}}
 - name: {{ .name }}
-  image: python:3.15-alpine@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd
+  image: python:3.15-alpine@sha256:054632d15e82d6f4a4e032f48dae000b34c13c813c2b21aae99ec9238301b709
   imagePullPolicy: IfNotPresent
   command:
     - python3

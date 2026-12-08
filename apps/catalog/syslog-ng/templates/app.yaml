@@ -92,7 +92,7 @@ spec:
     spec:
       containers:
       - name: syslog
-        image: linuxserver/syslog-ng:4.11.0@sha256:4cd324bc74da788bbd5461f617329c58312c0f48aab764808b276fa6dedc6fbe
+        image: linuxserver/syslog-ng:4.11.0@sha256:4d46cd6cc337caaf3883f60b1ccd448a5f7d49bdf9cbf6ae619afdd6285a15b7
         imagePullPolicy: IfNotPresent
         env:
         - name: PUID

@@ -39,7 +39,7 @@ spec:
       {{- include "yolab-common.gatewayContainers" . | nindent 6 }}
       {{- include "yolab-common.privateAccessContainers" . | nindent 6 }}
       - name: web
-        image: ghcr.io/raylabshq/gitea-mirror:v3.54.0@sha256:be5600216ff8a152ea7ddd9152c68cc94b56886e85bf44fe67853ee1bcac2ada
+        image: ghcr.io/raylabshq/gitea-mirror:v3.69.0@sha256:4aefb13677274f97884523259934ff556aef042d8dae95823e8d1f3676f0e1c5
         imagePullPolicy: IfNotPresent
         env:
         - name: APP_SEED

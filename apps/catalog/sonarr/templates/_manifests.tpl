@@ -44,7 +44,7 @@ spec:
       containers:
       {{- include "yolab-common.gatewayContainers" . | nindent 6 }}
       - name: sonarr
-        image: linuxserver/sonarr:version-4.0.20.3014@sha256:c7d1df25e428da6c9ace05daea0d34e59522978a3843ea1944812f855af4086c
+        image: linuxserver/sonarr:version-4.0.20.3014@sha256:8f4571cb63ab8f187723a0aa23c9346f5d12b85352e864267e1885ccbafca535
         imagePullPolicy: IfNotPresent
         env:
           - name: PUID

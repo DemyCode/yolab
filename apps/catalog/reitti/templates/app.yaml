@@ -30,7 +30,7 @@ spec:
       {{- include "yolab-common.gatewayContainers" . | nindent 6 }}
       {{- include "yolab-common.privateAccessContainers" . | nindent 6 }}
       - name: app
-        image: dedicatedcode/reitti:5.12.0@sha256:21ec8bf319ed6d542617e026dd21605fdc9c41799431a4650a0c3087db40673c
+        image: dedicatedcode/reitti:5.13.4@sha256:899610c922740468b3a427002c4a3d25fa9fad042c9b32000a74b98bf064986c
         imagePullPolicy: IfNotPresent
         env:
         - name: POSTGIS_USER
@@ -74,7 +74,7 @@ spec:
     spec:
       containers:
       - name: postgis
-        image: imresamu/postgis:17-3.5-alpine@sha256:614ed4229d157f75f1f5f1fe409301fed61ab1b6e2c96193a3601eee9611ebb8
+        image: imresamu/postgis:17-3.5-alpine@sha256:dc635e3ca7f74dd119c48e3f2198cb02f1aadefabd471faec30a02a8e2a0efbc
         imagePullPolicy: IfNotPresent
         env:
         - name: POSTGRES_USER
@@ -192,7 +192,7 @@ spec:
     spec:
       containers:
       - name: tile-cache
-        image: dedicatedcode/reitti-tile-cache:5.12.0@sha256:851662e184a9c2b88dc1758a9098dc565cccfa252512abce1b43a75faac156c2
+        image: dedicatedcode/reitti-tile-cache:5.13.4@sha256:8dd2e182919fa9511ac3b1add28bb05b08c759bce474913baa02916f1f7f2a11
         imagePullPolicy: IfNotPresent
         readinessProbe:
           timeoutSeconds: 5

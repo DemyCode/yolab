@@ -30,7 +30,7 @@ spec:
       {{- include "yolab-common.gatewayContainers" . | nindent 6 }}
       {{- include "yolab-common.privateAccessContainers" . | nindent 6 }}
       - name: server
-        image: linuxserver/mstream:6.34.0@sha256:37da3830617a65e9c4b731a8155b4397d72876a60efab6043b69f5fc8cf67944
+        image: linuxserver/mstream:6.35.1@sha256:a253d65b04254f897d36965aac7971e38a4d380e320d329b3ccded5573048ce3
         imagePullPolicy: IfNotPresent
         env:
         - name: PUID

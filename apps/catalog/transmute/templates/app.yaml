@@ -39,7 +39,7 @@ spec:
       {{- include "yolab-common.gatewayContainers" . | nindent 6 }}
       {{- include "yolab-common.privateAccessContainers" . | nindent 6 }}
       - name: web
-        image: ghcr.io/transmute-app/transmute:2.1.1@sha256:87b669d835d9e68bdbc4082ab061cb361cd3ecee69c14ccfa9a3814d326b6707
+        image: ghcr.io/transmute-app/transmute:2.2.1@sha256:c1d6be40c46de126c61092b30f632d049565e0cd418cbe9ade39895d7120eab8
         imagePullPolicy: IfNotPresent
         env:
         - name: APP_SEED

@@ -52,7 +52,7 @@ spec:
     spec:
       containers:
       - name: app
-        image: ghcr.io/wavelog/wavelog:3.2.5@sha256:eb582a20ff496fccb25fda5d752dae9ed3728b213a6a45ed06214bbf0401b4c6
+        image: ghcr.io/wavelog/wavelog:3.2.6@sha256:731be913e9197584fbd6323bbc230625320b81cbdc1bd754b8055e816e4ebc94
         imagePullPolicy: IfNotPresent
         env:
         - name: CI_ENV
@@ -109,7 +109,7 @@ spec:
     spec:
       containers:
       - name: wavelog-db
-        image: mariadb:11.8@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc
+        image: mariadb:11.8@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24
         imagePullPolicy: IfNotPresent
         env:
         - name: MARIADB_RANDOM_ROOT_PASSWORD

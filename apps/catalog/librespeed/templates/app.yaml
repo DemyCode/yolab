@@ -48,7 +48,7 @@ spec:
     spec:
       containers:
       - name: librespeed
-        image: lscr.io/linuxserver/librespeed:latest@sha256:ad54c25a773cd7bfad5fd5dd82a4987a899edb0a9762e285c842eeb16bef4244
+        image: lscr.io/linuxserver/librespeed:latest@sha256:6785d114df3659c5ed4b8f6d4ad8d9e62652d09805a6d2b369196480b0489c9b
         imagePullPolicy: IfNotPresent
         readinessProbe:
           timeoutSeconds: 5
@@ -120,7 +120,7 @@ spec:
     spec:
       containers:
       - name: postgres
-        image: postgres:17-alpine@sha256:526f86d93c6ea08fd3f1fe5605650cacc781b2c6013169a0ad8f42c7d3d84f32
+        image: postgres:17-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0
         imagePullPolicy: IfNotPresent
         readinessProbe:
           timeoutSeconds: 5

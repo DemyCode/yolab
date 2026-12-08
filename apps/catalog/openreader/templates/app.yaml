@@ -39,7 +39,7 @@ spec:
       {{- include "yolab-common.gatewayContainers" . | nindent 6 }}
       {{- include "yolab-common.privateAccessContainers" . | nindent 6 }}
       - name: gateway
-        image: nginx:1.31.9-alpine@sha256:fb4658584bd9a916ffb6f6e365f97c25cfdb2923801f551ea08356e695f14ff7
+        image: nginx:1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
         imagePullPolicy: IfNotPresent
         command:
         - nginx
@@ -82,7 +82,7 @@ spec:
     spec:
       containers:
       - name: web
-        image: ghcr.io/richardr1126/openreader:5.5.1@sha256:1ea270da8b349938cdc1d802b7bed51047451ce417bd143a4429758d8c4722d6
+        image: ghcr.io/richardr1126/openreader:5.7.0@sha256:f9b5a314723fa07741d4544f2828bd61eca79fb9d087d16bd6753d4c695a4df0
         imagePullPolicy: IfNotPresent
         env:
         - name: APP_SEED

@@ -77,7 +77,7 @@ spec:
             subPath: yolab-state
       containers:
         - name: speedtest-tracker
-          image: linuxserver/speedtest-tracker:version-v1.15.1@sha256:132d35a355474be17822e2ff3df4866407187ca978a768935fea06f52ae24493
+          image: linuxserver/speedtest-tracker:version-v1.15.3@sha256:1ff9474d33d9a97c48888b4141a0b106b0738b8a0d0b19831ed387b997aa1586
           imagePullPolicy: IfNotPresent
           command: ["/bin/sh", "-c"]
           args:

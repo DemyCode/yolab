@@ -69,7 +69,7 @@ spec:
       {{- include "yolab-common.gatewayContainers" . | nindent 6 }}
       {{- include "yolab-common.privateAccessContainers" . | nindent 6 }}
       - name: app
-        image: lobehub/lobehub:2.3.4@sha256:33fe4f6721c82dbda67d2d17ec96aeb4c32b3dc8d6611b70c970788353c29959
+        image: lobehub/lobehub:2.3.7@sha256:0a14516d999b201c16ca56301f12fbaf663c86863b8e72be17ef53f00b2e0a0d
         imagePullPolicy: IfNotPresent
         env:
         - name: APP_PASSWORD
@@ -223,7 +223,7 @@ spec:
     spec:
       containers:
       - name: redis
-        image: redis:7.4.12@sha256:2e3eb11462c4e3759e6972678dd051d150ff54b1e60714b3c33b701260172a90
+        image: redis:7.4.12@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738
         imagePullPolicy: IfNotPresent
         args:
         - redis-server
@@ -418,7 +418,7 @@ spec:
     spec:
       containers:
       - name: rustfs-init
-        image: cgr.dev/chainguard/minio-client:latest-dev@sha256:242581d345b69d17d2c43eed9b2eef0fe0a281489c13d7733281616bcb6cc192
+        image: cgr.dev/chainguard/minio-client:latest-dev@sha256:c90807a9980c5e12ade4a73c332dcc3849848cdfe8f81aaff6187e7807251ae6
         imagePullPolicy: IfNotPresent
         command:
         - /bin/sh

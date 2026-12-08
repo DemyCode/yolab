@@ -39,7 +39,7 @@ spec:
       {{- include "yolab-common.gatewayContainers" . | nindent 6 }}
       {{- include "yolab-common.privateAccessContainers" . | nindent 6 }}
       - name: server
-        image: owncloud/server:11.1.0@sha256:208b0a99ecbfdab752d5953de1de5525c79cb4f1b74d76a5e008869c893486ab
+        image: owncloud/server:11.1.0@sha256:e6067513657171f4c1e29ef66c27c7d76c080dfcc9103db103f723b2bf46e39a
         imagePullPolicy: IfNotPresent
         env:
         - name: APP_PASSWORD
@@ -111,7 +111,7 @@ spec:
     spec:
       containers:
       - name: mariadb
-        image: mariadb:10.11@sha256:e5fe75b2b9de0eb9f6f9a4d9c97272fb3a7480e389ccd487a786bab2a12cc0d7
+        image: mariadb:10.11@sha256:aed943ea1f5904cc600bc1459fb25fe09b1a4cf76b6c1ef9a65af57a8b9f1738
         imagePullPolicy: IfNotPresent
         args:
         - --max-allowed-packet=128M

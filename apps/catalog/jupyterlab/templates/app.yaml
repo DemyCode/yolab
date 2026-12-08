@@ -30,7 +30,7 @@ spec:
       {{- include "yolab-common.gatewayContainers" . | nindent 6 }}
       {{- include "authelia.embed.container" . | nindent 6 }}
       - name: server
-        image: quay.io/jupyter/base-notebook:lab-4.6.6@sha256:21eeabb12e91285915285c112ba8084dca64a363b8464cb910808448b7d20cd5
+        image: quay.io/jupyter/base-notebook:lab-4.6.7@sha256:c7aa1ec2d1bef2f04bbd421a2e0430aeda5ba53763a4a63e9cd225ea94e37a9f
         imagePullPolicy: IfNotPresent
         args:
         - /bin/sh

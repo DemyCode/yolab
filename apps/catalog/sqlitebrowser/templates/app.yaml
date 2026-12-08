@@ -34,7 +34,7 @@ spec:
       {{- include "authelia.embed.container" . | nindent 6 }}
       {{- include "yolab-common.privateAccessContainers" . | nindent 6 }}
       - name: app
-        image: linuxserver/sqlitebrowser:3.13.1@sha256:5a7f74ac3878b14b71891caff746e4c3413fafa51dadd2e1dd9a5157dea59452
+        image: linuxserver/sqlitebrowser:3.13.1@sha256:bfa1a291095a8a0c3e43dcc715731bed86b2b8942dd0afe86d3967f79e6fa8a3
         imagePullPolicy: IfNotPresent
         env:
         - name: PUID

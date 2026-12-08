@@ -136,7 +136,7 @@ spec:
     spec:
       containers:
         - name: postgres
-          image: postgres:17-alpine@sha256:526f86d93c6ea08fd3f1fe5605650cacc781b2c6013169a0ad8f42c7d3d84f32
+          image: postgres:17-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0
           imagePullPolicy: IfNotPresent
           env:
             - name: POSTGRES_USER
@@ -244,7 +244,7 @@ spec:
     spec:
       containers:
         - name: tika
-          image: apache/tika:3.3.3.1@sha256:3049611264bb18cf66e6629f59818cad75ea5d46f770c504ae46537949838c67
+          image: apache/tika:3.4.0.0@sha256:9f3e5bb9da4229a971a4839416b3204499f20668ee834fa741a6a7504bbea7bf
           imagePullPolicy: IfNotPresent
           readinessProbe:
             timeoutSeconds: 5

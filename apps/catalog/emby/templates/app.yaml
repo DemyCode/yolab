@@ -30,7 +30,7 @@ spec:
       {{- include "yolab-common.gatewayContainers" . | nindent 6 }}
       {{- include "yolab-common.privateAccessContainers" . | nindent 6 }}
       - name: server
-        image: linuxserver/emby:version-4.10.2.0@sha256:7de8f6c5c47a128c387fae67c4d6ff2dfce347cf1219e8fcb01315871446ade4
+        image: linuxserver/emby:version-4.10.3.0@sha256:5a6314cd2c365ae31c50c3934af474e70fc90f0c87a9ac6c0a803df0b40bca82
         imagePullPolicy: IfNotPresent
         env:
         - name: TZ

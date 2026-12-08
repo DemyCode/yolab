@@ -1,9 +1,9 @@
 {{- define "yolab-common.image.tor" -}}
-{{- (((.Values.yolab).images).tor) | default "docker.io/osminogin/tor-simple:0.4.9.17@sha256:46111caf16b334e556d90d504352adecba78408b68c88c2a3045e475ce857b34" -}}
+{{- (((.Values.yolab).images).tor) | default "docker.io/osminogin/tor-simple:0.4.9.18@sha256:66ef601cad46f8058aaf5f5ce99844bf3ac02754696d283a71cb3e3b7caaad3d" -}}
 {{- end -}}
 
 {{- define "yolab-common.image.tailscale" -}}
-{{- (((.Values.yolab).images).tailscale) | default "docker.io/tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4" -}}
+{{- (((.Values.yolab).images).tailscale) | default "docker.io/tailscale/tailscale:v1.106.4@sha256:f35eb2bb8142b452a8f3bd04b163406200c3a28cb11437b539efdec9bad23a9c" -}}
 {{- end -}}
 
 

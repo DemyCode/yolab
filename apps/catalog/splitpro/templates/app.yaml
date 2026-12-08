@@ -59,7 +59,7 @@ spec:
       {{- include "yolab-common.gatewayContainers" . | nindent 6 }}
       {{- include "yolab-common.privateAccessContainers" . | nindent 6 }}
       - name: splitpro
-        image: ossapps/splitpro:v2.1.6@sha256:dc6914ed24a7d595dfc74eaecc649f24336856ae517deca2f10f35da6faa5ac6
+        image: ossapps/splitpro:v2.2.0@sha256:b6bbed7d619bd83ed27f7b44dc29c6a431e7f1b40d297a2490c0a11333d585b8
         imagePullPolicy: IfNotPresent
         command:
           - /bin/sh
@@ -123,7 +123,7 @@ spec:
     spec:
       containers:
         - name: postgres
-          image: ossapps/postgres:17.7-trixie@sha256:7b28a64dca6bc8a5a9df32b69f413939f93d1b87b169748f3754ef25eaa5b962
+          image: ossapps/postgres:17.12-trixie@sha256:79f7d0c0c5e62190eda24c55266eb9cfc81b94a0f3b6d0071132b1000efe576d
           imagePullPolicy: IfNotPresent
           args:
             - postgres

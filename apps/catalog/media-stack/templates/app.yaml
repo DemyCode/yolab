@@ -101,7 +101,7 @@ spec:
       {{- include "yolab-common.gatewayContainers" . | nindent 6 }}
       {{- include "authelia.embed.container" . | nindent 6 }}
       - name: jellyfin
-        image: lscr.io/linuxserver/jellyfin:latest@sha256:b10044530553b2506f06279bf0b5223f9534f434f87a277da4b8fa8ac386cb58
+        image: lscr.io/linuxserver/jellyfin:latest@sha256:9f26191bf81291cc4b5daf8459813b28bbeec8f3ded052d0c17cba892b261f6d
         imagePullPolicy: IfNotPresent
         command:
           - /bin/sh
@@ -174,7 +174,7 @@ spec:
             mountPath: /data
             subPath: data
       - name: cleanuparr
-        image: ghcr.io/cleanuparr/cleanuparr:2.11.1@sha256:923c2fe435e22fc58d261bacd2d6bbd8eb1ba3f95358803a8e4d3287ffd919d3
+        image: ghcr.io/cleanuparr/cleanuparr:2.11.3@sha256:cdfeff21366be8a1018b90af9e98467f555ace2b738a5a50961546bdf673c1f5
         imagePullPolicy: IfNotPresent
         env:
           - name: PUID
@@ -249,7 +249,7 @@ spec:
             subPath: data
       {{- include "media-stack.arrKeys" (dict "name" "arr-keys" "env" false) | nindent 6 }}
       - name: torrents-login
-        image: python:3.15-alpine@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd
+        image: python:3.15-alpine@sha256:054632d15e82d6f4a4e032f48dae000b34c13c813c2b21aae99ec9238301b709
         imagePullPolicy: IfNotPresent
         command:
           - python3
@@ -326,7 +326,7 @@ spec:
           - name: TZ
             value: {{ .Values.config.timezone | default "Etc/UTC" | quote }}
       - name: qbittorrent
-        image: ghcr.io/linuxserver/qbittorrent:latest@sha256:3d4c4545d51a690a0df15a2ff99038823a88a9822df8e794526447b9afbd7384
+        image: ghcr.io/linuxserver/qbittorrent:latest@sha256:d8a89f6696f87d5c8490cdea6c18ce997841dd86444920c17989eb4faddd345a
         imagePullPolicy: IfNotPresent
         env:
           - name: PUID
@@ -385,7 +385,7 @@ spec:
           initialDelaySeconds: 15
           periodSeconds: 10
       - name: sonarr
-        image: linuxserver/sonarr:version-4.0.20.3014@sha256:c7d1df25e428da6c9ace05daea0d34e59522978a3843ea1944812f855af4086c
+        image: linuxserver/sonarr:version-4.0.20.3014@sha256:8f4571cb63ab8f187723a0aa23c9346f5d12b85352e864267e1885ccbafca535
         imagePullPolicy: IfNotPresent
         env:
           - name: PUID

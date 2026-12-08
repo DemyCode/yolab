@@ -30,7 +30,7 @@ spec:
       {{- include "yolab-common.gatewayContainers" . | nindent 6 }}
       {{- include "yolab-common.privateAccessContainers" . | nindent 6 }}
       - name: importer
-        image: fireflyiii/data-importer:version-2.3.5@sha256:ed964a235ed215d3b7f314d73122e2bb9adb9577889face56b72c1f5ddbd67eb
+        image: fireflyiii/data-importer:version-2.3.10@sha256:0910df812614744cc329934d22f9095db3d6e3a4a857133a91560bf26bfd1b55
         imagePullPolicy: IfNotPresent
         env:
         - name: FIREFLY_III_URL

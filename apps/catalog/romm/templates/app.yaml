@@ -46,7 +46,7 @@ spec:
       {{- include "authelia.embed.container" . | nindent 6 }}
       {{- include "yolab-common.privateAccessContainers" . | nindent 6 }}
       - name: romm
-        image: rommapp/romm:latest@sha256:8677fb7b81b1d3db20b849e989a1dadc2a11159e51eb34a2acdcb01102274edf
+        image: rommapp/romm:latest@sha256:2a25d29b01e74189b6d64565a9a71ca4c5bd578a2acf45abdc13477599da7076
         imagePullPolicy: IfNotPresent
         command:
           - /bin/sh
@@ -128,7 +128,7 @@ spec:
     spec:
       containers:
         - name: mariadb
-          image: mariadb:11@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc
+          image: mariadb:11@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24
           imagePullPolicy: IfNotPresent
           env:
             - name: MARIADB_USER

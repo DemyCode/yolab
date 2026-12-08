@@ -53,7 +53,7 @@ spec:
     spec:
       containers:
       - name: cinny
-        image: ghcr.io/cinnyapp/cinny:latest@sha256:e78446681ad5eb68c10dd7c38e2811ff86514c378d0568dcf9bb1a7aabf0cfde
+        image: ghcr.io/cinnyapp/cinny:latest@sha256:cd6130b975a099ab6fdb92d5557a9620c5941cbd3f1f13eb81d360063ba6bda3
         imagePullPolicy: IfNotPresent
         readinessProbe:
           timeoutSeconds: 5

@@ -67,7 +67,7 @@ spec:
             subPath: yolab-state
       containers:
         - name: kimai
-          image: linuxserver/kimai:version-2.72.0@sha256:b8ed95215b0044617e984b4b04c0e4939a7e39bfa5d7b0be3dda4d9ff59fae8f
+          image: linuxserver/kimai:version-2.74.0@sha256:4269d81ae1767d14c6e479b50c002fa42d3a221a4826bed5d641e98e32bf9ab3
           imagePullPolicy: IfNotPresent
           # TRUSTED_HOSTS is a Symfony allow-list: a request whose Host header is not
           # on it is rejected outright, so the app is unreachable without the real
@@ -147,7 +147,7 @@ spec:
     spec:
       containers:
         - name: mariadb
-          image: mariadb:11.8@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc
+          image: mariadb:11.8@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24
           imagePullPolicy: IfNotPresent
           env:
             - name: MARIADB_ROOT_PASSWORD

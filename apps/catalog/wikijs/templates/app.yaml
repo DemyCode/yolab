@@ -30,7 +30,7 @@ spec:
       {{- include "yolab-common.gatewayContainers" . | nindent 6 }}
       {{- include "yolab-common.privateAccessContainers" . | nindent 6 }}
       - name: server
-        image: linuxserver/wikijs:2.5.317@sha256:cc4d796a746304d2189de7f815f86462e9762164347972f47fdd67a6b743413e
+        image: linuxserver/wikijs:2.5.317@sha256:2970d1978598b665a86d6d42de41a7e5187824962441c43d1b269dab3763a32f
         imagePullPolicy: IfNotPresent
         securityContext:
           runAsUser: 1000

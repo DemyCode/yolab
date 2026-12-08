@@ -61,7 +61,7 @@ spec:
     spec:
       containers:
       - name: server
-        image: ghcr.io/basecamp/once-campfire:1.5.13@sha256:64dfb3be216a6db904df064637ee6b323b7d5183ce14771b1e16dcab0f537745
+        image: ghcr.io/basecamp/once-campfire:1.7.0@sha256:6530c2b1347f9288ab91e911cf8522b1ba6c4f0474a32786ec76692f68f93017
         imagePullPolicy: IfNotPresent
         env:
         - name: APP_SEED

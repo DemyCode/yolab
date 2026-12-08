@@ -34,7 +34,7 @@ spec:
       {{- include "authelia.embed.container" . | nindent 6 }}
       {{- include "yolab-common.privateAccessContainers" . | nindent 6 }}
       - name: server
-        image: linuxserver/obsidian:1.15.1@sha256:de6f29048621ee475bf14a7554eabf4799d83b2181566a4fdc9f58c009d6a1dc
+        image: linuxserver/obsidian:1.15.1@sha256:de893836695a2233d2902c110dfff5980ca3d981f67c9425e901257135677803
         imagePullPolicy: IfNotPresent
         env:
         - name: PUID

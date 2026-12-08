@@ -2,14 +2,14 @@ apiVersion: v2
 name: ersatztv-legacy
 description: Build your own live TV channels
 type: application
-version: 0.1.32
+version: 0.1.33
 appVersion: 26.10.0
 dependencies:
   - name: yolab-common
-    version: "0.1.43"
+    version: "0.1.44"
     repository: oci://ghcr.io/demycode/charts
   - name: authelia
-    version: "0.2.9"
+    version: "0.2.10"
     repository: oci://ghcr.io/demycode/charts
 annotations:
   yolab.io/disabled: "Legacy line of ErsatzTV"

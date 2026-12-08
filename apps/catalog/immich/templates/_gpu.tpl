@@ -24,7 +24,7 @@
 
 {{- define "immich.mlImage" -}}
 {{- $images := dict
-  "nvidia" "ghcr.io/immich-app/immich-machine-learning:release-cuda@sha256:2c2721c54c5e245b095eea3eb0cda743d112a3f537555b39e2e9a112879a50c1"
+  "nvidia" "ghcr.io/immich-app/immich-machine-learning:release-cuda@sha256:0a8aeaeb6771da78c4f54bc00b429b113267db50aa121aa6e30f78ef86a31e33"
   "amd" "ghcr.io/immich-app/immich-machine-learning:release-rocm@sha256:d6910817cb774b1211b2475eb5844af783386eaed00106dea1f0fee9d6184042"
   "intel" "ghcr.io/immich-app/immich-machine-learning:release-openvino@sha256:97f60b06c5938c326d3ba416bcf24bc94d233f34554c05f3b76336f98ffd5ea9" -}}
 {{- get $images (.accelerator | default "") | default "ghcr.io/immich-app/immich-machine-learning:release@sha256:739405742a79bd7447227c553bb62ed5491aa36acf00bc667af7f9c93b6fae91" -}}

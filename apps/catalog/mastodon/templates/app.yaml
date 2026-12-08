@@ -2,7 +2,7 @@
 ---
 {{ include "yolab-common.uninstallHook" . }}
 ---
-{{- $img := "linuxserver/mastodon:version-v4.7.6@sha256:41d7d18cb26c8e8c1d1011e1b6469147d1dd1a6de6dbfe459b9d42b99041a710" }}
+{{- $img := "linuxserver/mastodon:version-v4.7.6@sha256:c7c9ed9298bff1f2b2fb40e456284387dbc71fcd7f76d42bb306292e426b57cb" }}
 {{- $db := "mastodon" }}
 {{ include "yolab-common.homeVolume" $ }}
 ---
@@ -351,7 +351,7 @@ spec:
     spec:
       containers:
         - name: postgres
-          image: postgres:17-alpine@sha256:526f86d93c6ea08fd3f1fe5605650cacc781b2c6013169a0ad8f42c7d3d84f32
+          image: postgres:17-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0
           imagePullPolicy: IfNotPresent
           readinessProbe:
             timeoutSeconds: 5

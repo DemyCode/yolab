@@ -40,7 +40,7 @@ spec:
       {{- include "yolab-common.gatewayContainers" . | nindent 6 }}
       {{- include "yolab-common.privateAccessContainers" . | nindent 6 }}
       - name: web
-        image: ghcr.io/athombv/homey-shs:13.5.4@sha256:dbe1f5d3acd994869d18dd75930e96d9e35e824ecbde4fd66efe49bfd8c9301f
+        image: ghcr.io/athombv/homey-shs:13.6.0@sha256:98aa8f39e60b5d3fe79a8e5416e50ecffa1ac8d51b8b25df1c18709eacc4d2c0
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 4859

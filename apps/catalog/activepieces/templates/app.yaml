@@ -159,7 +159,7 @@ spec:
     spec:
       containers:
       - name: db
-        image: postgres:17.12@sha256:b60e90042aa6b8dbecd58e224b3e36114dbf8ad754465264c2476ad58a86e45c
+        image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
         imagePullPolicy: IfNotPresent
         env:
         - name: APP_PASSWORD
@@ -231,7 +231,7 @@ spec:
     spec:
       containers:
       - name: redis
-        image: redis:7.4.12@sha256:2e3eb11462c4e3759e6972678dd051d150ff54b1e60714b3c33b701260172a90
+        image: redis:7.4.12@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738
         imagePullPolicy: IfNotPresent
         env:
         - name: APP_PASSWORD

@@ -16,7 +16,7 @@
       ];
     };
     npmDepsFetcherVersion = 2;
-    npmDepsHash = "sha256-56Lvsmn0MPxPIGy3g/sVlAg+RGZmcbGPnHrprQxE+Yw=";
+    npmDepsHash = "sha256-edhKc0z2HmFe8CPMDtt93IDvzbtXIMFYB+PRPzFp1zw=";
     npmFlags = ["--legacy-peer-deps"];
     dontNpmBuild = true;
     installPhase = ''

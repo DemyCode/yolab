@@ -62,7 +62,7 @@ spec:
     spec:
       containers:
       - name: db
-        image: mariadb:10.11.19@sha256:e5fe75b2b9de0eb9f6f9a4d9c97272fb3a7480e389ccd487a786bab2a12cc0d7
+        image: mariadb:10.11.20@sha256:aed943ea1f5904cc600bc1459fb25fe09b1a4cf76b6c1ef9a65af57a8b9f1738
         imagePullPolicy: IfNotPresent
         env:
         - name: MYSQL_ROOT_PASSWORD
@@ -117,7 +117,7 @@ spec:
     spec:
       containers:
       - name: memcached
-        image: memcached:1.6.45@sha256:a395a1bcf5e0e2b0fa4a0142e12b4e24a2320ba4b7c6ffa8655a1a86e8f29dee
+        image: memcached:1.6.46@sha256:bb8bea16b4cd536df6d0953ee213ab00efcc9a054b3119992a7f57ba13aa91ff
         imagePullPolicy: IfNotPresent
         command:
         - memcached
@@ -165,7 +165,7 @@ spec:
     spec:
       containers:
       - name: seafile
-        image: seafileltd/seafile-mc:13.0.30@sha256:fe1f111e93f81e673eeec2d0365fe2462d41de2d44cddc652ee4a1145f2f3938
+        image: seafileltd/seafile-mc:13.0.32@sha256:8d9c9a2c74baefff86ca77a48f639130c14ebd07a4f3ef2f278caf0650084672
         imagePullPolicy: IfNotPresent
         env:
         - name: APP_PASSWORD
@@ -252,7 +252,7 @@ spec:
     spec:
       containers:
       - name: seadoc
-        image: seafileltd/sdoc-server:2.0.14@sha256:1a1d5520b418a6141959570db47bf6357e44c51eaf08f6688ff8d0397b17373d
+        image: seafileltd/sdoc-server:2.0.15@sha256:1097321ba31f4334903088006ddff089db201bea22aecc316224d318f471258a
         imagePullPolicy: IfNotPresent
         env:
         - name: APP_PASSWORD

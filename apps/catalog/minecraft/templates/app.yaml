@@ -25,7 +25,7 @@ spec:
         
         {{- include "yolab-common.wireguardContainer" . | nindent 8 }}
         - name: minecraft
-          image: itzg/minecraft-server:latest@sha256:eb30f3c5b8b5fad2e05182762bf020abfae130c800ae6572d36aae4cff6b3a12
+          image: itzg/minecraft-server:latest@sha256:b660e538bf8b25ea4a2608d667fab21e11c381cba66c85477bb466191b90f620
           imagePullPolicy: IfNotPresent
           stdin: true
           tty: true

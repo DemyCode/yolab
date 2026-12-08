@@ -30,7 +30,7 @@ spec:
       {{- include "yolab-common.gatewayContainers" . | nindent 6 }}
       {{- include "yolab-common.privateAccessContainers" . | nindent 6 }}
       - name: web
-        image: ghcr.io/quad4-software/meshchatx:4.10.7@sha256:051f8169e0b2950327fbe19327b946f48085b9c91f82bf13e617d13a9591685b
+        image: ghcr.io/quad4-software/meshchatx:4.13.0@sha256:c235d754d952cc85aa36da4047f46ffecdc562701bce06e72f9954d14cd11646
         imagePullPolicy: IfNotPresent
         env:
         - name: MESHCHAT_NO_HTTPS

@@ -40,7 +40,7 @@ spec:
       {{- include "yolab-common.gatewayContainers" . | nindent 6 }}
       {{- include "yolab-common.privateAccessContainers" . | nindent 6 }}
       - name: code-server
-        image: ghcr.io/linuxserver/code-server:latest@sha256:20ffca4512fcfc85dcd5612fb769233c1553192392d2ec417f0859135805f40c
+        image: ghcr.io/linuxserver/code-server:latest@sha256:e4769159909a5e16b886cd9a04dbc31022adc69d87fe487a290b176403e657ab
         imagePullPolicy: IfNotPresent
         env:
           - name: PUID

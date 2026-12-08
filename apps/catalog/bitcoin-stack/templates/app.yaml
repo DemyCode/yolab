@@ -440,7 +440,7 @@ spec:
             mountPath: /backend/cache
             subPath: "mempool"
       - name: db
-        image: mariadb:10.11.19@sha256:e5fe75b2b9de0eb9f6f9a4d9c97272fb3a7480e389ccd487a786bab2a12cc0d7
+        image: mariadb:10.11.20@sha256:aed943ea1f5904cc600bc1459fb25fe09b1a4cf76b6c1ef9a65af57a8b9f1738
         imagePullPolicy: IfNotPresent
         securityContext:
           runAsUser: 1000
@@ -590,7 +590,7 @@ spec:
         fsGroup: 1000
       containers:
       - name: web
-        image: ghcr.io/cryptoadvance/specter-desktop:v2.3.0@sha256:583735f94ae2556a0b089edcacc282431688d9670bacbce097391eff683086e6
+        image: ghcr.io/cryptoadvance/specter-desktop:v2.4.0@sha256:c64d587a3563ea777b6b4c9d0032568fca015f82f3bc3314476cf2cc1bddde7e
         imagePullPolicy: IfNotPresent
         securityContext:
           runAsUser: 1000

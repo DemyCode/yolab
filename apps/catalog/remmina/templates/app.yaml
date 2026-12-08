@@ -34,7 +34,7 @@ spec:
       {{- include "authelia.embed.container" . | nindent 6 }}
       {{- include "yolab-common.privateAccessContainers" . | nindent 6 }}
       - name: server
-        image: linuxserver/remmina:1.4.43@sha256:3fa9aeac212d318a33402033bb7d62c75fb1cf0568c742beb403c41e09e3b532
+        image: linuxserver/remmina:1.4.43@sha256:47387e295b04f6a607fa00303b35a6845e3a26bdb3f4e7283aa86a030e687815
         imagePullPolicy: IfNotPresent
         env:
         - name: PUID

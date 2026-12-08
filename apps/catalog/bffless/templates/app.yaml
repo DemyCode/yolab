@@ -64,7 +64,7 @@ spec:
       {{- include "yolab-common.gatewayContainers" . | nindent 6 }}
       {{- include "yolab-common.privateAccessContainers" . | nindent 6 }}
       - name: nginx
-        image: ghcr.io/bffless/ce-nginx:umbrel@sha256:e76ceda29c799638ac88eb40ebec0ed2763a0f8750a263d03a27b5c00522b0db
+        image: ghcr.io/bffless/ce-nginx:umbrel@sha256:3e7189d63d019b6d6fa012db09c82a61a26c5f019a8cf863acf2c62bcca05ede
         imagePullPolicy: IfNotPresent
         env:
         - name: DEVICE_DOMAIN_NAME
@@ -300,7 +300,7 @@ spec:
     spec:
       containers:
       - name: backend
-        image: ghcr.io/bffless/ce-backend:umbrel@sha256:329c19087c022d4b0085d790ed3b5eca83a86d21ffa96f01ce9547d674f5a1d7
+        image: ghcr.io/bffless/ce-backend:umbrel@sha256:3468c39d52a4e16fdd55abba303ef92d1d624f45963c9153f6fac08dcfc26f9d
         imagePullPolicy: IfNotPresent
         env:
         - name: NODE_OPTIONS
@@ -421,7 +421,7 @@ spec:
     spec:
       containers:
       - name: frontend
-        image: ghcr.io/bffless/ce-frontend:umbrel@sha256:d961857db9765406311cd6e2934c3a146a10501f45faa8e8c83b9658c8376077
+        image: ghcr.io/bffless/ce-frontend:umbrel@sha256:4c62e47101f1d7d0ca6d887394a1c7edd629f87df3ccc43145be83f8df1a9874
         imagePullPolicy: IfNotPresent
         volumeMounts:
         - name: data

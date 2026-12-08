@@ -38,7 +38,7 @@ spec:
       containers:
       {{- include "yolab-common.gatewayContainers" . | nindent 6 }}
       - name: firefly-iii
-        image: fireflyiii/core:latest@sha256:1cb7e7bc050323e7b97a2cae2de1f48ac492d2b048fb092cdcc6f020417aea56
+        image: fireflyiii/core:latest@sha256:f394519b738e72e55ad4f99916f30d04c2668709501a7f4267b50288ffe8db37
         imagePullPolicy: IfNotPresent
         command:
           - /bin/sh
@@ -103,7 +103,7 @@ spec:
     spec:
       containers:
         - name: postgres
-          image: postgres:17-alpine@sha256:526f86d93c6ea08fd3f1fe5605650cacc781b2c6013169a0ad8f42c7d3d84f32
+          image: postgres:17-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0
           imagePullPolicy: IfNotPresent
           env:
             - name: POSTGRES_USER

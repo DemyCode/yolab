@@ -34,7 +34,7 @@ spec:
       {{- include "authelia.embed.container" . | nindent 6 }}
       {{- include "yolab-common.privateAccessContainers" . | nindent 6 }}
       - name: web
-        image: ghcr.io/foldergram/foldergram:1.3.3@sha256:1bbd0f9be7e4c6f5084cc870b6784e8ad08cd8b1b66d4d7b505eaff26e449ba3
+        image: ghcr.io/foldergram/foldergram:1.4.2@sha256:4c9678c155039900d165c55f2c4f17f9f461efecb63d2698ecb1e89285e6c7d1
         imagePullPolicy: IfNotPresent
         env:
         - name: IMAGE_DETAIL_SOURCE

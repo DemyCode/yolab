@@ -30,7 +30,7 @@ spec:
       {{- include "yolab-common.gatewayContainers" . | nindent 6 }}
       {{- include "yolab-common.privateAccessContainers" . | nindent 6 }}
       - name: app
-        image: lissy93/domain-locker:0.3.8@sha256:bc105a12c1889e0240d09e4b2fc9a6da81a3ef40e06cb398bb72142f54325f41
+        image: lissy93/domain-locker:0.3.10@sha256:41116186b1a6bcce726b4820df5e09725c16bab1248e5e5c339188e64448743d
         imagePullPolicy: IfNotPresent
         env:
         - name: DL_ENV_TYPE
@@ -83,7 +83,7 @@ spec:
     spec:
       containers:
       - name: postgres
-        image: postgres:17.12@sha256:b60e90042aa6b8dbecd58e224b3e36114dbf8ad754465264c2476ad58a86e45c
+        image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
         imagePullPolicy: IfNotPresent
         env:
         - name: POSTGRES_DB

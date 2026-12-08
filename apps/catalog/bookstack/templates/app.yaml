@@ -60,7 +60,7 @@ spec:
       {{- include "yolab-common.yolabEnvInit" . | nindent 6 }}
       containers:
       - name: bookstack
-        image: ghcr.io/linuxserver/bookstack:latest@sha256:5e44313f320a8a6f92f171b1beca4748f3e0a5110a4f4c19047cb4b4e43695a2
+        image: ghcr.io/linuxserver/bookstack:latest@sha256:bdee00a7d882e3cedc70aee7b2c66dcdca4d0008a1f92f764f3f6396516fa7be
         imagePullPolicy: IfNotPresent
         command:
           - /bin/sh
@@ -137,7 +137,7 @@ spec:
     spec:
       containers:
         - name: mariadb
-          image: mariadb:11@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc
+          image: mariadb:11@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24
           imagePullPolicy: IfNotPresent
           env:
             - name: MARIADB_USER
