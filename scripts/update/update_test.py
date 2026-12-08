@@ -421,6 +421,10 @@ class HashRepair(unittest.TestCase):
             update.build_checks("/x/yolab", ["checks.{system}.a"])
         self.assertIn("--print-build-logs", seen[0])
 
+    def test_a_nixpkgs_that_breaks_a_check_tool_is_not_taken(self):
+        for repo in ("/x/yolab", "/x/yolab-external"):
+            self.assertIn("devShells.{system}.default", update.repo_checks(repo))
+
     def test_yolabs_flake_update_also_builds_its_caddy(self):
         self.assertIn(
             "nixosConfigurations.yolab.config.services.caddy.package",

@@ -794,7 +794,11 @@ def verify_checks(root, rel):
 # Built on top of VERIFY when a repo's flake inputs move: what nixpkgs can
 # break that no package check covers.
 FLAKE_VERIFY = {
-    "yolab": ["nixosConfigurations.yolab.config.services.caddy.package"],
+    "yolab": [
+        "devShells.{system}.default",
+        "nixosConfigurations.yolab.config.services.caddy.package",
+    ],
+    "yolab-external": ["devShells.{system}.default"],
 }
 
 
