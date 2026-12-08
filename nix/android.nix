@@ -209,7 +209,7 @@
 
       outputHashMode = "recursive";
       outputHashAlgo = "sha256";
-      outputHash = "sha256-sAlsY6Qk+xNWKd5iCeuqoXVIAY289QvN36k5NtH5bVQ=";
+      outputHash = "sha256-BPEMotNTQK98D1nwnNL0au0Br8qB+HE29SXtP8Sey9w=";
     }
     // commonEnv
   );
