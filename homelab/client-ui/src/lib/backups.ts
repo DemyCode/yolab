@@ -73,22 +73,6 @@ export function protectionLabel(state: ProtectionState): string {
   }
 }
 
-export function protectionTone(
-  state: ProtectionState,
-): "success" | "info" | "danger" | "muted" {
-  switch (state) {
-    case "ok":
-      return "success";
-    case "running":
-    case "queued":
-      return "info";
-    case "failed":
-      return "danger";
-    default:
-      return "muted";
-  }
-}
-
 export function hoursSince(iso: string, now: number): number {
   return (now - new Date(iso).getTime()) / 3_600_000;
 }

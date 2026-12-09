@@ -54,7 +54,6 @@ export const CATALOG_ICONS: Record<string, string> = {
   dcrdex: "/icons/dcrdex.svg",
   deepsea: "/icons/deepsea.png",
   dispatcharr: "/icons/dispatcharr.svg",
-  dockge: "/icons/dockge.svg",
   docmost: "/icons/docmost.svg",
   docuseal: "/icons/docuseal.svg",
   "domain-locker": "/icons/domain-locker.svg",

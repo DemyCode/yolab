@@ -4,7 +4,6 @@ import {
   needsAttention,
   protectionLabel,
   protectionState,
-  protectionTone,
   budgetToBytes,
   bytesToBudget,
   pointPath,
@@ -79,17 +78,6 @@ describe("protectionLabel", () => {
 
   it("says a queued app is waiting, not that it failed", () => {
     expect(protectionLabel("queued")).toMatch(/wait/i);
-  });
-});
-
-describe("protectionTone", () => {
-  it("only a real failure reads as danger", () => {
-    expect(protectionTone("failed")).toBe("danger");
-    expect(protectionTone("ok")).toBe("success");
-    expect(protectionTone("queued")).toBe("info");
-    expect(protectionTone("running")).toBe("info");
-    expect(protectionTone("off")).toBe("muted");
-    expect(protectionTone("never")).toBe("muted");
   });
 });
 
